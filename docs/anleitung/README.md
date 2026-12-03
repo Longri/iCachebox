@@ -1,7 +1,7 @@
 # iCacheBox – Anleitung
 
 iCacheBox ist Cachebox für das iPhone: deine Geocaches und Offline-Karten auf dem Gerät, auch dort, wo es kein Netz gibt.
-Diese Anleitung beschreibt den aktuellen Prototyp (Stand November 2026). Was noch fehlt, steht am Ende.
+Diese Anleitung beschreibt den aktuellen Prototyp (Stand Dezember 2026). Was noch fehlt, steht am Ende.
 
 ## Überblick
 
@@ -191,14 +191,72 @@ Menü des Knopfs oder per Wischen (nach rechts Wegpunkte, nach unten Logs):
 - **Wegpunkte:** Der Cache selbst und alle zusätzlichen Wegpunkte mit Typ, Koordinaten, Beschreibung, Hinweis und
   Entfernung. Wegpunkte mit verborgenen Koordinaten sind als solche markiert und ausgegraut. Ein Tipp auf eine Zeile
   macht sie zum **Ziel** (siehe unten); eigene Wegpunkte legst du hier an.
-- **Logs:** Die Logs aus der GPX-Datei, die neuesten zuerst.
-- **Spoiler:** Spoilerbilder lädt iCacheBox noch nicht.
+- **Logs:** Die Logs aus der GPX-Datei, die neuesten zuerst. Mit **Logs aktualisieren** holst du die neuesten
+  Logs samt Bildern direkt von geocaching.com (siehe unten).
+- **Spoiler:** Die Bilder, die der Owner ins Listing gestellt hat. Sie kommen mit demselben **Logs aktualisieren**.
 
 Die Glühbirne oben rechts zeigt den **Hinweis**. Unter **⋯** – und genauso im Menü des Cache-Knopfs – findest du
 außerdem: auf der Karte zeigen, als gefunden markieren, Favorit, **Notiz bearbeiten** (deine eigene Notiz, die beim
 nächsten Import erhalten bleibt), Koordinaten kopieren, im Browser öffnen und den Cache aus der Liste löschen.
 Hinweis und Notiz erreichst du über den Cache-Knopf auch von jeder anderen Ansicht aus (lange drücken, oder nach links
 wischen für die Notiz).
+
+### Logs und Bilder von geocaching.com laden
+
+![Einstellungen für geocaching.com](bilder/einstellungen-geocaching.png)
+
+In der GPX-Datei stehen nur die Logs, die beim Export dabei waren – Bilder gar keine. Die neuesten Logs und
+ihre Bilder kann iCacheBox direkt von geocaching.com nachholen. Das musst du aber erst einschalten:
+**Sonstiges › Mehr › Einstellungen › geocaching.com › Logs und Bilder laden**.
+
+Lies den Hinweis darunter, bevor du den Schalter umlegst. Geocaching HQ hat iCacheBox keinen Schlüssel für die
+offizielle Schnittstelle gegeben; die Logs und Bilder kommen deshalb von denselben Seiten, die die Webseite
+selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den Nutzungsbedingungen nicht gedeckt – im
+schlimmsten Fall sperrt Groundspeak dein Konto. Entscheiden sollst du das, nicht die App: Der Schalter ist aus,
+solange du ihn nicht umlegst, und von allein lädt iCacheBox nie etwas.
+
+Danach meldest du dich an. **Bei geocaching.com anmelden** öffnet die Anmeldeseite von geocaching.com in einem
+Fenster. Dein Passwort tippst du dort auf der Seite selbst ein; iCacheBox fragt nicht danach und speichert es
+auch nicht. Übernommen wird nur das Sitzungs-Cookie, und das liegt im Schlüsselbund des iPhones. **Abmelden**
+wirft es wieder weg.
+
+**Bilder gleich mitladen** holt die Bilder zusammen mit den Logs. Schaltest du es aus, kommt ein Bild erst auf
+das Gerät, wenn du es öffnest – praktisch, wenn du unterwegs sparsam mit dem Mobilfunk umgehen willst.
+
+#### Logs aktualisieren
+
+![Logs mit Bildern](bilder/logs-bilder.png)
+
+Im Menü des Cache-Knopfs und unter **⋯** steht jetzt **Logs aktualisieren**. Ein Tipp darauf holt die
+35 neuesten Logs des gewählten Caches und die Bilder dazu; eine Zeile oben meldet, was dabei herauskam, etwa
+„5 Logs geladen, 5 neu, 5 Bilder, 5 heruntergeladen“. Nichts davon passiert im Hintergrund – jeder Cache, den
+du aktualisieren willst, braucht diesen einen Tipp.
+
+Die Logs zeigen danach auch, wie viele Funde die Loggerin hat und ob sie einen Favoritenpunkt vergeben hat
+(gelber Stern). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der
+GPX-Datei wirft iCacheBox nicht weg.
+
+#### Bilder ansehen
+
+![Ein Bild in der Galerie](bilder/bild.png)
+
+Ein Tipp auf eine Vorschau zeigt das Bild groß:
+
+- **Wischen** blättert zum nächsten Bild, die Punkte unten zeigen, wo du bist.
+- **Auseinanderziehen** vergrößert bis auf das Achtfache, **Zusammenziehen** wieder heraus; im vergrößerten
+  Bild schiebst du den Ausschnitt mit einem Finger.
+- **Doppeltippen** vergrößert auf die getippte Stelle und wieder zurück auf das ganze Bild.
+- **Einmal tippen** blendet Leisten und Bildunterschrift aus, damit nur noch das Bild zu sehen ist.
+- Oben rechts **teilst** du das Bild, **Fertig** schließt die Galerie.
+
+#### Spoilerbilder
+
+![Spoilerbilder](bilder/spoiler.png)
+
+Die Bilder aus dem Listing landen in der Ansicht **Spoiler**, mit dem Titel, den der Owner ihnen gegeben hat.
+Auch sie öffnen sich mit einem Tipp.
+
+Einmal geholt, liegen alle Bilder auf dem iPhone und sind auch ohne Netz da.
 
 ### Wegpunkt als Ziel wählen
 
@@ -520,14 +578,20 @@ Karten sind von der iCloud-Sicherung ausgenommen, weil sie sich jederzeit wieder
 Ohne Freigabe des Standorts misst iCacheBox vom gewählten Cache aus. Die Freigabe änderst du in den
 iOS-Einstellungen unter **Datenschutz & Sicherheit › Ortungsdienste › iCacheBox**.
 
+**Warum ist „Logs und Bilder laden“ ausgeschaltet?**
+Weil iCacheBox dafür Seiten von geocaching.com benutzt, die nicht als Schnittstelle gedacht sind – die
+Nutzungsbedingungen decken das nicht ab, und im schlimmsten Fall sperrt Groundspeak dein Konto. Ob dir die
+Logs und Bilder das wert sind, sollst du selbst entscheiden; darum ist der Schalter aus, bis du ihn umlegst.
+
 **Die Datei lässt sich nicht importieren.**
 iCacheBox braucht GPX-Dateien mit Geocaches (Groundspeak-Erweiterung). Reine Track- oder Routendateien enthalten
 keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an der das Lesen scheiterte.
 
 ## Noch nicht enthalten
 
-Im Vergleich zu Cachebox für Android fehlen noch: Laden und Aktualisieren über die Geocaching-API, Spoilerbilder,
-die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
+Im Vergleich zu Cachebox für Android fehlen noch: Laden und Aktualisieren ganzer Listen über die
+Geocaching-API (Logs und Bilder einzelner Caches holt iCacheBox über die Webseite, siehe „Logs und Bilder von
+geocaching.com laden“), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
 Tracks, Trackables, Foto, Video und Sprachnotiz, Schnell-Entwurf und automatisches Sortieren sowie eine
 eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
