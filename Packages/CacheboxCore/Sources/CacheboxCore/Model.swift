@@ -249,15 +249,66 @@ public struct CacheLog: Identifiable, Hashable, Codable, Sendable {
     public var type: LogType
     public var finder: String
     public var text: String
+    /// How many caches the finder had found when writing the log (`GeocacheFindCount` of the logbook).
+    public var findCount: Int?
+    /// The finder spent a favourite point on the cache (`FavoritePointUsed`).
+    public var usedFavoritePoint: Bool
+    /// Images hanging on this log; filled when the logs are read, not stored in the log row itself.
+    public var imageCount: Int
 
-    public init(id: String, cacheCode: String, date: Date?, type: LogType, finder: String, text: String) {
+    public init(id: String, cacheCode: String, date: Date?, type: LogType, finder: String, text: String,
+                findCount: Int? = nil, usedFavoritePoint: Bool = false, imageCount: Int = 0) {
         self.id = id
         self.cacheCode = cacheCode
         self.date = date
         self.type = type
         self.finder = finder
         self.text = text
+        self.findCount = findCount
+        self.usedFavoritePoint = usedFavoritePoint
+        self.imageCount = imageCount
     }
+}
+
+/// Where an image belongs: at one log, or at the cache listing (Cachebox: spoiler; c:geo `Image.ImageCategory`).
+public enum CacheImageKind: String, Codable, Sendable, CaseIterable {
+    case log, spoiler
+}
+
+/// One image of a cache: a log image or a spoiler/listing image.
+///
+/// `fileName` is set once the file lies in the image folder of the cache; until then only the address is known.
+public struct CacheImage: Identifiable, Hashable, Codable, Sendable {
+    /// Stable over refreshes: the service image id if there is one, else the address.
+    public var id: String
+    public var cacheCode: String
+    /// The log the image hangs on; `nil` for a spoiler.
+    public var logID: String?
+    public var kind: CacheImageKind
+    public var url: String
+    public var title: String
+    /// What the server writes below the image (date of a gallery image, description of a spoiler).
+    public var detail: String
+    /// Name of the downloaded file in the cache's image folder, `nil` while it is not downloaded.
+    public var fileName: String?
+    /// The order the server listed the images in.
+    public var sortIndex: Int
+
+    public init(id: String, cacheCode: String, logID: String? = nil, kind: CacheImageKind, url: String,
+                title: String = "", detail: String = "", fileName: String? = nil, sortIndex: Int = 0) {
+        self.id = id
+        self.cacheCode = cacheCode
+        self.logID = logID
+        self.kind = kind
+        self.url = url
+        self.title = title
+        self.detail = detail
+        self.fileName = fileName
+        self.sortIndex = sortIndex
+    }
+
+    /// `true` once the file has been downloaded.
+    public var isDownloaded: Bool { fileName != nil }
 }
 
 /// A trackable (travel bug, coin) listed in a cache.

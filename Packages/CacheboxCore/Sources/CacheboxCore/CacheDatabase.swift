@@ -8,8 +8,9 @@ public final class CacheDatabase {
     let db: SQLiteConnection
 
     /// Schema version stored in `PRAGMA user_version`.
-    /// 1: first schema; 2: waypoints got `clue` and `is_start` (waypoint editor).
-    static let schemaVersion = 2
+    /// 1: first schema; 2: waypoints got `clue` and `is_start` (waypoint editor); 3 was a dead end (GCVote,
+    /// removed again - those lists carry three unused columns); 4: log images and spoiler images.
+    static let schemaVersion = 4
 
     public init(url: URL) throws {
         self.url = url
@@ -18,88 +19,110 @@ public final class CacheDatabase {
         try migrate()
     }
 
+    /// Brings a list of any older version up to date. Everything in here may run again on a list that is
+    /// already up to date: missing tables are created, missing columns added. A list that went through the
+    /// GCVote dead end (version 3) keeps its three unused columns.
     private func migrate() throws {
         guard db.userVersion < Self.schemaVersion else { return }
         try db.transaction {
             // read again under the write lock: another connection may have migrated meanwhile
-            let version = db.userVersion
-            guard version < Self.schemaVersion else { return }
-            if version >= 1 {
-                // version 1 lists keep their data
-                try db.execute("""
-                    ALTER TABLE waypoints ADD COLUMN clue TEXT NOT NULL DEFAULT '';
-                    ALTER TABLE waypoints ADD COLUMN is_start INTEGER NOT NULL DEFAULT 0;
-                    PRAGMA user_version = \(Self.schemaVersion);
-                    """)
-                return
-            }
-            try db.execute("""
-                CREATE TABLE IF NOT EXISTS caches (
-                    code TEXT PRIMARY KEY,
-                    source_id INTEGER,
-                    name TEXT NOT NULL,
-                    latitude REAL NOT NULL,
-                    longitude REAL NOT NULL,
-                    corrected_latitude REAL,
-                    corrected_longitude REAL,
-                    type TEXT NOT NULL,
-                    container TEXT NOT NULL,
-                    difficulty REAL NOT NULL,
-                    terrain REAL NOT NULL,
-                    owner TEXT NOT NULL DEFAULT '',
-                    placed_by TEXT NOT NULL DEFAULT '',
-                    hidden REAL,
-                    available INTEGER NOT NULL DEFAULT 1,
-                    archived INTEGER NOT NULL DEFAULT 0,
-                    found INTEGER NOT NULL DEFAULT 0,
-                    country TEXT NOT NULL DEFAULT '',
-                    state TEXT NOT NULL DEFAULT '',
-                    url TEXT NOT NULL DEFAULT '',
-                    short_description TEXT NOT NULL DEFAULT '',
-                    short_html INTEGER NOT NULL DEFAULT 0,
-                    long_description TEXT NOT NULL DEFAULT '',
-                    long_html INTEGER NOT NULL DEFAULT 0,
-                    hint TEXT NOT NULL DEFAULT '',
-                    favorite_points INTEGER,
-                    attributes TEXT NOT NULL DEFAULT '[]',
-                    note TEXT NOT NULL DEFAULT '',
-                    favorite INTEGER NOT NULL DEFAULT 0,
-                    gpx_file TEXT NOT NULL DEFAULT '',
-                    updated REAL
-                );
-                CREATE TABLE IF NOT EXISTS waypoints (
-                    cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
-                    code TEXT NOT NULL,
-                    title TEXT NOT NULL DEFAULT '',
-                    comment TEXT NOT NULL DEFAULT '',
-                    type TEXT NOT NULL,
-                    latitude REAL,
-                    longitude REAL,
-                    user_created INTEGER NOT NULL DEFAULT 0,
-                    clue TEXT NOT NULL DEFAULT '',
-                    is_start INTEGER NOT NULL DEFAULT 0,
-                    PRIMARY KEY (cache_code, code)
-                );
-                CREATE TABLE IF NOT EXISTS logs (
-                    id TEXT PRIMARY KEY,
-                    cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
-                    date REAL,
-                    type TEXT NOT NULL,
-                    finder TEXT NOT NULL DEFAULT '',
-                    text TEXT NOT NULL DEFAULT ''
-                );
-                CREATE INDEX IF NOT EXISTS logs_cache ON logs(cache_code, date);
-                CREATE TABLE IF NOT EXISTS trackables (
-                    code TEXT NOT NULL,
-                    cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
-                    name TEXT NOT NULL DEFAULT '',
-                    PRIMARY KEY (cache_code, code)
-                );
-                CREATE TABLE IF NOT EXISTS info (key TEXT PRIMARY KEY, value TEXT);
-                PRAGMA user_version = \(Self.schemaVersion);
-                """)
+            guard db.userVersion < Self.schemaVersion else { return }
+            try db.execute(Self.createSchema)
+            try addColumn("clue", to: "waypoints", as: "TEXT NOT NULL DEFAULT ''")
+            try addColumn("is_start", to: "waypoints", as: "INTEGER NOT NULL DEFAULT 0")
+            try addColumn("find_count", to: "logs", as: "INTEGER")
+            try addColumn("favorite_point", to: "logs", as: "INTEGER NOT NULL DEFAULT 0")
+            try db.execute("PRAGMA user_version = \(Self.schemaVersion);")
         }
     }
+
+    /// Adds a column unless the table already has it.
+    private func addColumn(_ name: String, to table: String, as definition: String) throws {
+        let columns = try db.prepare("PRAGMA table_info(\(table))").rows { $0.string(1) }
+        guard !columns.isEmpty, !columns.contains(name) else { return }
+        try db.execute("ALTER TABLE \(table) ADD COLUMN \(name) \(definition);")
+    }
+
+    private static let createSchema = """
+        CREATE TABLE IF NOT EXISTS caches (
+            code TEXT PRIMARY KEY,
+            source_id INTEGER,
+            name TEXT NOT NULL,
+            latitude REAL NOT NULL,
+            longitude REAL NOT NULL,
+            corrected_latitude REAL,
+            corrected_longitude REAL,
+            type TEXT NOT NULL,
+            container TEXT NOT NULL,
+            difficulty REAL NOT NULL,
+            terrain REAL NOT NULL,
+            owner TEXT NOT NULL DEFAULT '',
+            placed_by TEXT NOT NULL DEFAULT '',
+            hidden REAL,
+            available INTEGER NOT NULL DEFAULT 1,
+            archived INTEGER NOT NULL DEFAULT 0,
+            found INTEGER NOT NULL DEFAULT 0,
+            country TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            short_description TEXT NOT NULL DEFAULT '',
+            short_html INTEGER NOT NULL DEFAULT 0,
+            long_description TEXT NOT NULL DEFAULT '',
+            long_html INTEGER NOT NULL DEFAULT 0,
+            hint TEXT NOT NULL DEFAULT '',
+            favorite_points INTEGER,
+            attributes TEXT NOT NULL DEFAULT '[]',
+            note TEXT NOT NULL DEFAULT '',
+            favorite INTEGER NOT NULL DEFAULT 0,
+            gpx_file TEXT NOT NULL DEFAULT '',
+            updated REAL
+        );
+        CREATE TABLE IF NOT EXISTS waypoints (
+            cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
+            code TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            comment TEXT NOT NULL DEFAULT '',
+            type TEXT NOT NULL,
+            latitude REAL,
+            longitude REAL,
+            user_created INTEGER NOT NULL DEFAULT 0,
+            clue TEXT NOT NULL DEFAULT '',
+            is_start INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (cache_code, code)
+        );
+        CREATE TABLE IF NOT EXISTS logs (
+            id TEXT PRIMARY KEY,
+            cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
+            date REAL,
+            type TEXT NOT NULL,
+            finder TEXT NOT NULL DEFAULT '',
+            text TEXT NOT NULL DEFAULT '',
+            find_count INTEGER,
+            favorite_point INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS logs_cache ON logs(cache_code, date);
+        CREATE TABLE IF NOT EXISTS trackables (
+            code TEXT NOT NULL,
+            cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
+            name TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (cache_code, code)
+        );
+        CREATE TABLE IF NOT EXISTS images (
+            id TEXT NOT NULL,
+            cache_code TEXT NOT NULL REFERENCES caches(code) ON DELETE CASCADE,
+            log_id TEXT,
+            kind TEXT NOT NULL,
+            url TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '',
+            file_name TEXT,
+            sort_index INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (cache_code, id)
+        );
+        CREATE INDEX IF NOT EXISTS images_cache ON images(cache_code, kind, sort_index);
+        CREATE INDEX IF NOT EXISTS images_log ON images(cache_code, log_id);
+        CREATE TABLE IF NOT EXISTS info (key TEXT PRIMARY KEY, value TEXT);
+        """
 
     // MARK: - Reading
 
@@ -190,14 +213,38 @@ public final class CacheDatabase {
         }
     }
 
-    /// Logs of a cache, newest first.
+    /// Logs of a cache, newest first, each with the number of its images.
     public func logs(cacheCode: String, limit: Int? = nil) throws -> [CacheLog] {
-        let sql = "SELECT id, date, type, finder, text FROM logs WHERE cache_code = ? ORDER BY date DESC, id DESC"
-            + (limit.map { " LIMIT \($0)" } ?? "")
+        let sql = """
+            SELECT l.id, l.date, l.type, l.finder, l.text, l.find_count, l.favorite_point,
+                   (SELECT COUNT(*) FROM images i WHERE i.cache_code = l.cache_code AND i.log_id = l.id)
+            FROM logs l WHERE l.cache_code = ? ORDER BY l.date DESC, l.id DESC
+            """ + (limit.map { " LIMIT \($0)" } ?? "")
         return try db.prepare(sql).rows([cacheCode]) { r in
             CacheLog(id: r.string(0), cacheCode: cacheCode, date: r.date(1),
-                     type: LogType(rawValue: r.string(2)) ?? .other, finder: r.string(3), text: r.string(4))
+                     type: LogType(rawValue: r.string(2)) ?? .other, finder: r.string(3), text: r.string(4),
+                     findCount: r.isNull(5) ? nil : r.int(5), usedFavoritePoint: r.bool(6), imageCount: r.int(7))
         }
+    }
+
+    /// Images of a cache: spoilers in the order the server listed them, log images by log.
+    public func images(cacheCode: String, kind: CacheImageKind? = nil) throws -> [CacheImage] {
+        let sql = """
+            SELECT id, log_id, kind, url, title, detail, file_name, sort_index FROM images
+            WHERE cache_code = ?\(kind == nil ? "" : " AND kind = ?") ORDER BY sort_index, id
+            """
+        let values: [Any?] = kind == nil ? [cacheCode] : [cacheCode, kind!.rawValue]
+        return try db.prepare(sql).rows(values) { r in
+            CacheImage(id: r.string(0), cacheCode: cacheCode, logID: r.optionalString(1),
+                       kind: CacheImageKind(rawValue: r.string(2)) ?? .log, url: r.string(3), title: r.string(4),
+                       detail: r.string(5), fileName: r.optionalString(6), sortIndex: r.int(7))
+        }
+    }
+
+    /// The images of every log of a cache, by log id.
+    public func logImages(cacheCode: String) throws -> [String: [CacheImage]] {
+        Dictionary(grouping: try images(cacheCode: cacheCode, kind: .log).filter { $0.logID != nil },
+                   by: { $0.logID! })
     }
 
     public func trackables(cacheCode: String) throws -> [Trackable] {
@@ -348,12 +395,60 @@ public final class CacheDatabase {
     }
 
     private lazy var upsertLogStatement = try? db.prepare("""
-        INSERT OR REPLACE INTO logs (id, cache_code, date, type, finder, text) VALUES (?, ?, ?, ?, ?, ?)
+        INSERT OR REPLACE INTO logs (id, cache_code, date, type, finder, text, find_count, favorite_point)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """)
 
     public func upsert(_ log: CacheLog) throws {
         guard let statement = upsertLogStatement else { throw SQLiteError(code: -1, message: "prepare log") }
-        try statement.run([log.id, log.cacheCode, log.date, log.type.rawValue, log.finder, log.text])
+        try statement.run([log.id, log.cacheCode, log.date, log.type.rawValue, log.finder, log.text,
+                           log.findCount, log.usedFavoritePoint])
+    }
+
+    // MARK: - Logs and images from a provider
+
+    /// Writes logs of a cache without ever deleting one: the server answers with the newest logs only, and a
+    /// shorter list must not throw older logs away (connector document, "Log-Merge").
+    public func mergeLogs(_ logs: [CacheLog]) throws {
+        try db.transaction { for log in logs { try upsert(log) } }
+    }
+
+    private lazy var upsertImageStatement = try? db.prepare("""
+        INSERT INTO images (id, cache_code, log_id, kind, url, title, detail, file_name, sort_index)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(cache_code, id) DO UPDATE SET
+            log_id = excluded.log_id, kind = excluded.kind, url = excluded.url, title = excluded.title,
+            detail = excluded.detail, sort_index = excluded.sort_index,
+            -- a downloaded file stays as long as the address is the same
+            file_name = CASE WHEN excluded.url = url THEN file_name ELSE excluded.file_name END
+        """)
+
+    public func upsert(_ image: CacheImage) throws {
+        guard let statement = upsertImageStatement else { throw SQLiteError(code: -1, message: "prepare image") }
+        try statement.run([image.id, image.cacheCode, image.logID, image.kind.rawValue, image.url, image.title,
+                           image.detail, image.fileName, image.sortIndex])
+    }
+
+    /// Replaces the images of one kind of a cache and answers with the files of the images that are gone, so
+    /// that the caller can delete them. Downloaded files of images that are still there are kept.
+    @discardableResult
+    public func replaceImages(_ images: [CacheImage], cacheCode: String, kind: CacheImageKind) throws -> [String] {
+        try db.transaction {
+            let keep = Set(images.map(\.id))
+            let gone = try db.prepare("SELECT id, file_name FROM images WHERE cache_code = ? AND kind = ?")
+                .rows([cacheCode, kind.rawValue]) { (id: $0.string(0), file: $0.optionalString(1)) }
+                .filter { !keep.contains($0.id) }
+            let delete = try db.prepare("DELETE FROM images WHERE cache_code = ? AND id = ?")
+            for image in gone { try delete.run([cacheCode, image.id]) }
+            for image in images { try upsert(image) }
+            return gone.compactMap(\.file)
+        }
+    }
+
+    /// Notes that an image lies in the cache's image folder (or, with `nil`, that it does not any more).
+    public func setImageFile(_ fileName: String?, id: String, cacheCode: String) throws {
+        try db.prepare("UPDATE images SET file_name = ? WHERE cache_code = ? AND id = ?")
+            .run([fileName, cacheCode, id])
     }
 
     /// Replaces the trackables of a cache (a GPX file lists all trackables currently in the cache).

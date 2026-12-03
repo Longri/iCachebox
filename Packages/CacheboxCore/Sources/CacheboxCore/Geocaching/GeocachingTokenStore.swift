@@ -59,6 +59,13 @@ public struct GeocachingKeychainStore: GeocachingTokenStoring {
     }
 
     public func load() throws -> GeocachingTokens? {
+        guard let data = try loadData() else { return nil }
+        // A token from an older build that no longer decodes is treated as "not signed in".
+        return try? JSONDecoder().decode(GeocachingTokens.self, from: data)
+    }
+
+    /// The bare item, for everything else that belongs in the keychain (the web session cookie).
+    public func loadData() throws -> Data? {
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -66,9 +73,7 @@ public struct GeocachingKeychainStore: GeocachingTokenStoring {
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         switch status {
         case errSecSuccess:
-            guard let data = item as? Data else { return nil }
-            // A token from an older build that no longer decodes is treated as "not signed in".
-            return try? JSONDecoder().decode(GeocachingTokens.self, from: data)
+            return item as? Data
         case errSecItemNotFound:
             return nil
         default:
@@ -77,7 +82,10 @@ public struct GeocachingKeychainStore: GeocachingTokenStoring {
     }
 
     public func save(_ tokens: GeocachingTokens) throws {
-        let data = try JSONEncoder().encode(tokens)
+        try saveData(try JSONEncoder().encode(tokens))
+    }
+
+    public func saveData(_ data: Data) throws {
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
