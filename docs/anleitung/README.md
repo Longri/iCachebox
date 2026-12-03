@@ -201,6 +201,9 @@ dann grau.
 - **Vorlagen:** „Alle Caches“ oder „Noch zu finden“ (nicht gefunden, verfügbar, nicht archiviert).
 - **Status:** Für Gefunden, Deaktiviert, Archiviert und Favoriten jeweils „Alle“, „Nur“ oder „Ohne“.
 - **Schwierigkeit und Gelände:** Bereich von 1 bis 5.
+- **Favoritenpunkte:** Mindestzahl in Stufen von 1 bis 500. Caches, deren Punktzahl iCacheBox nicht kennt,
+  zählen als 0 und fallen heraus, sobald du eine Mindestzahl einstellst – die Zahlen holst du dir mit
+  **Liste aktualisieren** (siehe unten).
 - **Typen:** Nur die angehakten Cache-Typen; ohne Auswahl alle.
 
 **Aufräumen:** Unter **⋯ › Caches löschen** entfernst du alle gefundenen, alle archivierten oder alle gerade
@@ -334,6 +337,32 @@ hat. Eine Farbe, die sich vom Hintergrund kaum abheben würde, wird dabei so wei
 dass du den Text lesen kannst; im Dunkelmodus bleibt also auch ein schwarz geschriebenes Log sichtbar. Ein
 Bild mitten im Logtext wird nicht geladen, sondern als antippbarer Hinweis gezeigt – die Bilder *zum* Log
 stehen ohnehin darunter.
+
+#### Ganze Liste aktualisieren
+
+![Liste aktualisieren](bilder/liste-aktualisieren.png)
+
+Favoritenpunkte stehen zwar in einer Pocket Query, veralten aber – und Caches, die du über **Caches
+herunterladen** geholt hast, haben weder Beschreibung noch Hinweis. **⋯ › Liste aktualisieren** holt das für
+viele Caches auf einmal: Du wählst, ob nur die gerade **angezeigten** Caches (also das, was Suche und Filter
+übrig lassen) oder die **ganze Liste** geholt werden, siehst, wie viele das sind und wie lange es etwa
+dauert, und startest mit **Aktualisieren**.
+
+Geholt und gespeichert wird alles, was auf der Seite eines Caches steht: Favoritenpunkte, Status
+(deaktiviert, archiviert), Typ, Größe, Schwierigkeit und Gelände, Owner, Versteckdatum, Koordinaten
+(auch die auf geocaching.com korrigierten), ob du ihn gefunden hast, deine dort hinterlegte Notiz,
+Beschreibung, Hinweis, Wegpunkte und die Spoilerbilder. Ein zweiter Durchlauf für dieselben Angaben ist also
+nicht nötig; nur Logs und die Bilddateien selbst bleiben beim einzelnen **Cache aktualisieren**.
+
+Während es läuft, zeigt ein Balken „97 von 301“, den Cache, der gerade geholt wird, und die verbleibende
+Zeit. **Abbruch** hält an – was bis dahin geholt wurde, ist schon gespeichert. Am Ende steht eine Zeile wie
+„301 Caches geladen, 46 geändert“.
+
+Ein Hinweis zur Geduld: Ohne API-Schlüssel gibt es keine Sammelabfrage, jeder Cache ist eine eigene Anfrage
+an geocaching.com. Darum lässt iCacheBox zwischen zwei Anfragen eine Pause, rechne also mit etwa einer
+Sekunde pro Cache. Für eine 300er-Liste sind das ein paar Minuten – lass das lieber zu Hause im WLAN laufen
+als unterwegs, und aktualisiere unterwegs nur das, was du wirklich brauchst (zum Beispiel mit der Suche oder
+einem Filter auf „Angezeigte“ eingegrenzt).
 
 #### Bilder ansehen
 

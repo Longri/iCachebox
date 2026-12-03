@@ -36,6 +36,9 @@ struct CacheFilter: Codable, Equatable {
     var types: Set<CacheType> = []
     var difficulty: ClosedRange<Double> = 1...5
     var terrain: ClosedRange<Double> = 1...5
+    /// At least this many favourite points. 0 = no bound; a cache whose count is unknown (no GPX field and
+    /// never refreshed) counts as 0 and drops out as soon as a bound is set.
+    var minimumFavoritePoints: Int = 0
 
     static let all = CacheFilter()
     /// Cachebox preset "All to find": not found, available, not archived.
@@ -57,6 +60,7 @@ struct CacheFilter: Codable, Equatable {
             && check(favorites, cache.isFavorite)
             && (types.isEmpty || types.contains(cache.type))
             && difficulty.contains(cache.difficulty) && terrain.contains(cache.terrain)
+            && (cache.favoritePoints ?? 0) >= minimumFavoritePoints
     }
 }
 

@@ -149,6 +149,16 @@ extension AppState {
                           }
                       }),
         ]
+        // Refreshing a whole list from geocaching.com; like the single refresh it is there only once the
+        // user has switched the web provider on.
+        if web.isEnabled, let index = entries.firstIndex(where: { $0.id == "Caches herunterladen …" }) {
+            entries.insert(
+                MenuEntry(listRefresh.isRunning ? "Wird aktualisiert …" : "Liste aktualisieren …",
+                          systemImage: "arrow.clockwise.circle", id: "refresh-list",
+                          isDisabled: !canRefreshList && !listRefresh.isRunning) { [weak self] in
+                    self?.listUI.showListRefresh = true
+                }, at: index + 1)
+        }
         return entries.shown(at: featureLevel)
     }
 

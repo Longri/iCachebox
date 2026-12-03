@@ -77,6 +77,8 @@ final class AppState {
     let web = GeocachingWebAccount()
     /// The running refresh of one cache (Mehr-Menü des Caches › Aktualisieren).
     let cacheRefresh = CacheRefresh()
+    /// The running refresh of a whole list (Cacheliste-Menü › Liste aktualisieren).
+    let listRefresh = ListRefresh()
     let mapLibrary = MapLibrary.shared
     let lists = CacheListModel()
     let location = LocationModel()
@@ -285,6 +287,29 @@ final class AppState {
             await cacheRefresh.refresh(code: code, list: list, account: web)
             // lets the detail view read logs, images and the time of the refresh again
             waypointRevision += 1
+        }
+    }
+
+    /// Whether a whole list can be refreshed right now.
+    var canRefreshList: Bool {
+        web.isEnabled && web.isSignedIn && lists.currentName != nil && !lists.caches.isEmpty
+            && !listRefresh.isRunning && !cacheRefresh.isRunning
+    }
+
+    /// Fetches the page of every one of these caches, one after another (`ListRefresh`).
+    func refreshList(codes: [String]) {
+        guard let name = lists.currentName else { return }
+        let list = lists.store.url(of: name)
+        listRefresh.start(codes: codes, list: list, account: web)
+        Task { [weak self] in
+            // the rows show favourite points, state and D/T, so the list is read again when it is through
+            while self?.listRefresh.isRunning == true {
+                try? await Task.sleep(for: .seconds(2))
+                await self?.lists.loadCaches()
+            }
+            await self?.lists.loadCaches()
+            self?.refreshSelection()
+            self?.waypointRevision += 1
         }
     }
 

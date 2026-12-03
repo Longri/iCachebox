@@ -22,24 +22,46 @@ public actor GCWebProvider {
         public var galleryCount: Int?
         /// Description, hint and waypoints off the same page - what a cache from the search is missing.
         public var listing: GCWebParser.Listing
+        /// The head of the same page: favourite points, state, D/T, size, owner, coordinates and more.
+        public var overview: GCWebParser.Overview
+        /// The token of the page, which the logbook of this cache wants. Of no use to the caller.
+        public var token = ""
 
         public init(logs: [CacheLog] = [], logImages: [CacheImage] = [], spoilers: [CacheImage] = [],
-                    galleryCount: Int? = nil, listing: GCWebParser.Listing = .init()) {
+                    galleryCount: Int? = nil, listing: GCWebParser.Listing = .init(),
+                    overview: GCWebParser.Overview = .init()) {
             self.logs = logs
             self.logImages = logImages
             self.spoilers = spoilers
             self.galleryCount = galleryCount
             self.listing = listing
+            self.overview = overview
         }
     }
 
-    /// Reads the cache page for the token, the listing (description, hint, waypoints) and the listing
-    /// images, then the logbook.
+    /// Reads the cache page for the token, the head (favourite points, state, …), the listing
+    /// (description, hint, waypoints) and the listing images, then the logbook.
     ///
     /// Two requests per cache, no more. Nothing is repeated on 401, 403 or 429 - the caller is told and
     /// decides (connector document, section 6).
     public func fetch(cacheCode: String, take: Int = GCWebParser.logsPerRequest,
                       includeSpoilers: Bool = true) async throws -> Fetched {
+        var fetched = try await fetchPage(cacheCode: cacheCode, includeSpoilers: includeSpoilers)
+        let format = await session.dateFormat()
+        let url = GCWebParser.logbookURL(token: fetched.token, take: take, web: session.addresses.web)
+        let data = try await session.data(for: url)
+        let logbook = try GCWebParser.logbook(data, cacheCode: cacheCode, dateFormat: format,
+                                              imageCDN: session.addresses.imageCDN)
+        fetched.logs = logbook.logs
+        fetched.logImages = logbook.images
+        return fetched
+    }
+
+    /// The cache page alone: head, listing and listing images, without the logbook.
+    ///
+    /// One request per cache. This is what refreshing a whole list uses - a list of 300 caches would
+    /// otherwise cost 600 requests for logs nobody asked for.
+    public func fetchPage(cacheCode: String, includeSpoilers: Bool = true) async throws -> Fetched {
         let addresses = session.addresses
         let page = try await session.text(for: GCWebParser.cachePageURL(code: cacheCode, web: addresses.web))
         if page.contains("class=\"illustration lock-icon\"") { throw GCWebError.premiumOnly }
@@ -47,17 +69,16 @@ public actor GCWebProvider {
             throw GCWebError.parserChanged("kein userToken auf der Cache-Seite")
         }
         let format = await session.dateFormat()
-        let url = GCWebParser.logbookURL(token: token, take: take, web: addresses.web)
-        let data = try await session.data(for: url)
-        let logbook = try GCWebParser.logbook(data, cacheCode: cacheCode, dateFormat: format,
-                                              imageCDN: addresses.imageCDN)
-        return Fetched(logs: logbook.logs, logImages: logbook.images,
-                       spoilers: includeSpoilers
-                           ? GCWebParser.spoilerImages(in: page, cacheCode: cacheCode,
-                                                       imageHost: GCWebParser.imageHostPattern(for: addresses.imageCDN))
-                           : [],
-                       galleryCount: GCWebParser.gallery(in: page)?.count,
-                       listing: GCWebParser.listing(in: page, cacheCode: cacheCode))
+        var fetched = Fetched(listing: GCWebParser.listing(in: page, cacheCode: cacheCode),
+                              overview: GCWebParser.overview(in: page, dateFormat: format))
+        fetched.token = token
+        fetched.galleryCount = GCWebParser.gallery(in: page)?.count
+        if includeSpoilers {
+            fetched.spoilers = GCWebParser.spoilerImages(
+                in: page, cacheCode: cacheCode,
+                imageHost: GCWebParser.imageHostPattern(for: addresses.imageCDN))
+        }
+        return fetched
     }
 
     /// Downloads one image into the store and answers with its file name.

@@ -22,6 +22,8 @@ final class CacheRefresh {
         var description = false
         var hint = false
         var waypoints = 0
+        /// What the head of the page changed about the cache itself ("Favoritenpunkte 42", "deaktiviert").
+        var overview: [String] = []
 
         var text: String {
             var parts = ["\(logs) Log\(logs == 1 ? "" : "s") geladen"]
@@ -31,6 +33,7 @@ final class CacheRefresh {
             if hint { listing.append("Hinweis") }
             if waypoints > 0 { listing.append("\(waypoints) Wegpunkt\(waypoints == 1 ? "" : "e")") }
             if !listing.isEmpty { parts.append("dazu " + Self.list(listing)) }
+            if !overview.isEmpty { parts.append(Self.list(overview)) }
             let images = logImages + spoilers
             if images > 0 { parts.append("\(images) Bild\(images == 1 ? "" : "er")") }
             if downloaded > 0 { parts.append("\(downloaded) heruntergeladen") }
@@ -89,12 +92,13 @@ final class CacheRefresh {
                                   spoilers: fetched.spoilers.count)
             let images = account.images
             let written = try await Task.detached(priority: .userInitiated) {
-                () throws -> (newLogs: Int, listing: ListingWritten, pending: [CacheImage]) in
+                () throws -> (newLogs: Int, listing: Written, pending: [CacheImage]) in
                 let database = try CacheDatabase(url: list)
                 let known = Set(try database.logs(cacheCode: code).map(\.id))
                 let newLogs = fetched.logs.filter { !known.contains($0.id) }.count
                 try database.mergeLogs(fetched.logs)
-                let listing = try CacheRefresh.write(fetched.listing, code: code, into: database)
+                let listing = try CacheRefresh.write(fetched.listing, overview: fetched.overview,
+                                                     code: code, into: database)
                 // images of logs that are gone, and spoilers that are not on the listing any more
                 for file in try database.replaceLogImages(fetched.logImages, cacheCode: code,
                                                           logIDs: fetched.logs.map(\.id)) {
@@ -110,6 +114,7 @@ final class CacheRefresh {
             summary.description = written.listing.description
             summary.hint = written.listing.hint
             summary.waypoints = written.listing.waypoints
+            summary.overview = written.listing.overview
             let pending = written.pending
 
             if account.downloadsImages, !pending.isEmpty {
@@ -152,22 +157,29 @@ final class CacheRefresh {
         return (done, failed)
     }
 
-    /// What the listing of the page added to the cache in the list.
-    struct ListingWritten: Sendable {
+    /// What the page added to the cache in the list.
+    struct Written: Sendable {
         var description = false
         var hint = false
         var waypoints = 0
+        /// Changes to the cache itself, in words ("Favoritenpunkte 42", "deaktiviert").
+        var overview: [String] = []
     }
 
-    /// Writes description, hint and waypoints of the page into the list, and says what was new.
+    /// Writes the head of the page (favourite points, state, D/T, …), description, hint and waypoints into
+    /// the list, and says what was new.
     ///
-    /// Only what the page really held is written: an empty description does not replace one that is there,
-    /// and `CacheDatabase.upsert(_ waypoint:)` keeps the waypoints the user made themselves. That is why a
+    /// Only what the page really held is written: `Overview` carries every field as an optional and leaves
+    /// out what it could not read, an empty description does not replace one that is there, and
+    /// `CacheDatabase.upsert(_ waypoint:)` keeps the waypoints the user made themselves. That is why a
     /// cache that came in as a GPX file loses nothing when it is refreshed.
-    nonisolated static func write(_ listing: GCWebParser.Listing, code: String,
-                                  into database: CacheDatabase) throws -> ListingWritten {
-        guard !listing.isEmpty, var cache = try database.cache(code: code) else { return ListingWritten() }
-        var written = ListingWritten()
+    nonisolated static func write(_ listing: GCWebParser.Listing, overview: GCWebParser.Overview = .init(),
+                                  code: String, into database: CacheDatabase) throws -> Written {
+        guard !listing.isEmpty || !overview.isEmpty, var cache = try database.cache(code: code) else {
+            return Written()
+        }
+        var written = Written(overview: overview.changes(against: cache))
+        overview.apply(to: &cache)
         if !listing.shortDescription.isEmpty {
             written.description = written.description || cache.shortDescription != listing.shortDescription
             cache.shortDescription = listing.shortDescription
@@ -183,6 +195,10 @@ final class CacheRefresh {
             cache.hint = listing.hint
         }
         try database.upsert(cache)
+        if let note = overview.personalNote, !note.isEmpty, cache.note == note {
+            // `upsert` never touches the note of a cache that is already there, so it is written here
+            try database.setNote(note, code: code)
+        }
         let known = Set(try database.waypoints(cacheCode: code).map(\.code))
         for waypoint in listing.waypoints {
             try database.upsert(waypoint)

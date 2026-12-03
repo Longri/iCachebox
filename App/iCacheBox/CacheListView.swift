@@ -12,6 +12,8 @@ final class CacheListUI {
     var showDownload = false
     var showLists = false
     var showFilter = false
+    /// "Liste aktualisieren" (`ListRefreshView`), from the list menu.
+    var showListRefresh = false
     var pendingDelete: CacheListView.DeleteChoice?
 
     /// Rows matching the search text (name, GC code or owner, like Cachebox's quick search).
@@ -79,6 +81,9 @@ struct CacheListView: View {
                 }
                 .sheet(isPresented: $ui.showLists) { NavigationStack { CacheListsView() } }
                 .sheet(isPresented: $ui.showFilter) { NavigationStack { CacheFilterView() } }
+                .sheet(isPresented: $ui.showListRefresh) {
+                    ListRefreshView().presentationBackground(Color.cacheboxActivity)
+                }
                 .alert(ui.pendingDelete?.title ?? "", isPresented: Binding(get: { ui.pendingDelete != nil },
                                                                            set: { if !$0 { ui.pendingDelete = nil } }),
                        presenting: ui.pendingDelete) { choice in

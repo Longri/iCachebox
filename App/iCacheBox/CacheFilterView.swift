@@ -32,6 +32,14 @@ struct CacheFilterView: View {
                 range("Gelände", filter.terrain)
             }
             Section {
+                favoritePoints
+            } header: {
+                Text("Favoritenpunkte")
+            } footer: {
+                Text("Caches, deren Punktzahl nicht bekannt ist, zählen als 0. „Liste aktualisieren“ im "
+                     + "Menü der Cacheliste holt sie von geocaching.com.")
+            }
+            Section {
                 ForEach(CacheType.filterChoices, id: \.self) { type in
                     Toggle(isOn: typeBinding(type)) {
                         Label {
@@ -55,6 +63,24 @@ struct CacheFilterView: View {
                 Button("Zurücksetzen") { lists.filter = .all }.disabled(!lists.filter.isActive)
             }
         }
+    }
+
+    /// Steps instead of a free number, like the distances of the approach notification: the useful bounds
+    /// are few, and a stepper that walks through every number is of no use at 200.
+    static let favoritePointSteps = [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500]
+
+    private var favoritePoints: some View {
+        let value = filter.minimumFavoritePoints
+        return Stepper {
+            Text(value.wrappedValue == 0 ? "Alle Caches" : "Mindestens \(value.wrappedValue)")
+        } onIncrement: {
+            value.wrappedValue = Self.favoritePointSteps.first { $0 > value.wrappedValue }
+                ?? Self.favoritePointSteps[Self.favoritePointSteps.count - 1]
+        } onDecrement: {
+            value.wrappedValue = Self.favoritePointSteps.last { $0 < value.wrappedValue } ?? 0
+        }
+        .accessibilityLabel("Mindestens Favoritenpunkte")
+        .accessibilityValue(String(value.wrappedValue))
     }
 
     private func tristate(_ title: String, _ value: Binding<CacheFilter.Tristate>) -> some View {

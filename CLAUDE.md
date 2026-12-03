@@ -876,6 +876,45 @@ die Wegpunkte stehen mit Parkplatz-Notiz und Finale ohne Koordinaten in der List
 nichts. Nicht geprüft: eine echte Cache-Seite (kein Konto benutzt), Premium-Caches, sehr lange Listings,
 Wegpunkttabellen mit anderem Aufbau, iPad, VoiceOver, echtes Gerät.
 
+Favoritenpunkte und ganze Liste aktualisieren (seit 3.12.2026, nicht in Cachebox – Wunsch des Nutzers):
+Die Punktzahl stand bisher nur da, wo eine GPX sie mitbrachte; Caches aus **Caches herunterladen** hatten
+keine. Jetzt holt Cacheliste-Menü bzw. ⋯ „Liste aktualisieren …“ sie für viele Caches auf einmal
+(`ListRefresh.swift`, `ListRefreshView.swift`): Dialog im Tagesskin mit „Angezeigte“ (was Suche und Filter
+übrig lassen) oder „Ganze Liste“, Zahl der Caches und geschätzter Dauer (1,5 s je Cache), danach Balken,
+„12 von 27“, der Cache in Arbeit und die Restzeit aus dem bisherigen Tempo; „Abbruch“ hält nach dem Cache in
+Arbeit an, Geholtes bleibt gespeichert. Gelesen wird **eine** Seite je Cache (`GCWebProvider.fetchPage`, ohne
+Logbuch – ein Lauf über 300 Caches kostete sonst 600 Anfragen für Logs, die keiner wollte), mit 250 ms Pause
+dazwischen und strikt nacheinander; ein Lauf stoppt bei abgelaufener Sitzung, 403, 429 oder fünf Fehlern
+hintereinander, Premium-Caches werden gezählt und übersprungen. Gespeichert wird alles, was auf der Seite
+steht – das war die Bedingung des Nutzers, nie wegen einer zweiten Angabe noch einmal anfragen zu müssen:
+`GCWebParser.Overview` (`GCWebOverview.swift`) liest Name, Typ, Größe, D/T, Owner, Versteckdatum,
+Favoritenpunkte, deaktiviert/archiviert, gefunden, Koordinaten samt der auf geocaching.com korrigierten und
+die dortige persönliche Notiz; Beschreibung, Hinweis, Wegpunkte und Spoilerbilder kommen wie bisher aus
+`Listing`. Die Marken sind die Element-IDs und Dateinamen von geocaching.com aus c:geo `GCConstants`
+(Apache-2.0, Commit `5c2242e`; kein Code übernommen) statt der sichtbaren Wörter, weil die Seite in der
+Sprache des Kontos kommt. Dazu Filter „Favoritenpunkte: mindestens …“ (Stufen 1…500, `CacheFilter`) und die
+Sortierung nach Favoritenpunkten gab es schon. Nichts vom Nutzer geht verloren: jedes Feld von `Overview` ist
+optional, was die Seite nicht hergab, wird nicht geschrieben; `upsert` behält Notiz, Favoritenmarke, Fund und
+korrigierte Koordinaten; eigene Wegpunkte bleiben; die Notiz von geocaching.com füllt nur eine leere.
+Abweichungen: Cachebox aktualisiert eine Liste über die offizielle API in Paketen zu 50 GC-Codes – ohne
+Schlüssel gibt es keine Sammelabfrage (c:geo hat auch keine), deshalb eine Anfrage je Cache; Trackables
+(die Seite nennt nur die guid), Attribute (kommen mit GPX und Suche) und der eigene Favoritenpunkt werden
+bewusst nicht gelesen; Logs und Bilddateien bleiben beim einzelnen „Cache aktualisieren“; kein Lauf im
+Hintergrund. Dabei behoben: `favorite-value` steht auf der Seite mit Nullbreiten-Leerzeichen, geschrieben als
+Entity `&#8203;142&#8203;` – der Regex nach c:geo-Art (`\D*(\d+)\D*`) griff dann nicht, weil die Ziffern der
+Entity das `\D*` brechen; jetzt wird der Inhalt des Spans genommen, durch `plainText` geschickt und auf
+Ziffern reduziert. Ebenfalls behoben: „Fertig“ schloss den Dialog nur, beim nächsten Öffnen stand noch das
+Ergebnis des letzten Laufs da (`ListRefresh.clear`). Geprüft: 222 Tests in CacheboxCore (12 neue zum
+Overview-Parser, darunter die Punktzahl in allen vier Schreibweisen samt Tausenderpunkt), und im Simulator
+gegen einen lokalen Testserver statt geocaching.com: Lauf über 301 Caches (genau 301 Anfragen
+`/geocache/…`, keine einzige ans Logbuch), Lauf über die 27 angezeigten („27 Caches geladen, 27 geändert“),
+Punktzahlen in der Datenbank und in den Zeilen (x399, x383 …), Sortierung nach Favoritenpunkten, Filter
+„mindestens 300“ zeigt die erwarteten 10 von 301, Abbruch nach 5 Sekunden („39 von 301 Caches geladen,
+12 geändert, abgebrochen“), Dialog danach wieder im Startzustand. Nicht geprüft: echte Cache-Seiten von
+geocaching.com (dafür müsste das Konto des Nutzers laufen – die Marken des Overview-Parsers sind also nur
+gegen erfundene Fixtures belegt), eine Liste mit mehreren tausend Caches (Dauer, Akku), Verhalten bei
+Ratelimit und Netzabriss unterwegs, iPad, VoiceOver, echtes Gerät.
+
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
 Nachtmodus, Kachel-Cache auf Platte, Pixel-Vergleich gegen Java-AWT-Rendering, SVG `<use>`/Gradienten/`<pattern>` (betrifft z. B.

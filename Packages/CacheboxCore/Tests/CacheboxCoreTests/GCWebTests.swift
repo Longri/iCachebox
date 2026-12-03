@@ -33,6 +33,8 @@ private let logbookJSON = """
 private let cachePage = """
 <html><body>
 <script>var userToken = 'TKN-123-abc';</script>
+<span id="ctl00_ContentBody_CacheName">Weserrunde</span>
+<div id="cacheDetails"><div id="pnlFavoriteCache"><span class="favorite-value">142</span></div></div>
 <li><a href="/seek/gallery.aspx?guid=0e670e6a-4b38-45c7-97b7-fa5da0f367a2">View gallery (42)</a></li>
 <ul class="OldWarning">
  <li><a href="https://img.geocaching.com/cache/large/1111f8a1-796a-405b-82ba-8685f2e9f024.jpg"
@@ -230,6 +232,32 @@ struct GCWebProviderTests {
         let urls = await http.requests().compactMap(\.url?.path)
         #expect(urls.contains("/geocache/GC1ZE"))
         #expect(urls.contains("/seek/geocache.logbook"))
+    }
+
+    /// Refreshing a whole list asks for the page alone - one request per cache, no logbook.
+    @Test func readsThePageAloneWithoutTheLogbook() async throws {
+        let http = StubHTTPClient([.init(json: cachePage),          // cache page
+                                   .init(json: serverParameters)])  // date format of the account
+        let session = GCWebSession(store: GCWebMemoryCookieStore(cookie: GCWebCookie(value: "c")), http: http)
+        let fetched = try await GCWebProvider(session: session).fetchPage(cacheCode: "GC1ZE")
+
+        #expect(fetched.logs.isEmpty)
+        #expect(fetched.overview.favoritePoints == 142)
+        #expect(fetched.overview.name == "Weserrunde")
+        #expect(fetched.spoilers.count == 2)
+
+        let urls = await http.requests().compactMap(\.url?.path)
+        #expect(urls.contains("/geocache/GC1ZE"))
+        #expect(!urls.contains("/seek/geocache.logbook"))
+    }
+
+    @Test func alsoReadsTheHeadOfThePageOnAFullRefresh() async throws {
+        let http = StubHTTPClient([.init(json: cachePage), .init(json: serverParameters),
+                                   .init(json: logbookJSON)])
+        let session = GCWebSession(store: GCWebMemoryCookieStore(cookie: GCWebCookie(value: "c")), http: http)
+        let fetched = try await GCWebProvider(session: session).fetch(cacheCode: "GC1ZE")
+        #expect(fetched.overview.favoritePoints == 142)
+        #expect(fetched.logs.count == 2)
     }
 
     @Test func saysSoWhenTheCachePageIsPremiumOnly() async {
