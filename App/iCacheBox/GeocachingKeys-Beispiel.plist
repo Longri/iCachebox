@@ -38,5 +38,13 @@
 	<key>APIBaseURL</key>
 	<string>http://127.0.0.1:8765</string>
 	-->
+	<!-- Ebenfalls nur zum Testen: Damit laufen die Logs und Bilder (Mehr › Einstellungen ›
+	     geocaching.com) nicht gegen geocaching.com, sondern gegen einen eigenen Server.
+	     Ohne diese Schlüssel gilt www.geocaching.com bzw. imgcdn.geocaching.com.
+	<key>WebBaseURL</key>
+	<string>http://127.0.0.1:8766</string>
+	<key>WebImageBaseURL</key>
+	<string>http://127.0.0.1:8766</string>
+	-->
 </dict>
 </plist>

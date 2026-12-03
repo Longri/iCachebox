@@ -73,6 +73,10 @@ final class AppState {
     /// centers on a newly selected cache, too).
     private(set) var mapFocus: MapFocus?
     let account = GeocachingAccount()
+    /// Logs and images from the web pages of geocaching.com; off until the user switches it on.
+    let web = GeocachingWebAccount()
+    /// The running refresh of one cache (Mehr-Menü des Caches › Aktualisieren).
+    let cacheRefresh = CacheRefresh()
     let mapLibrary = MapLibrary.shared
     let lists = CacheListModel()
     let location = LocationModel()
@@ -258,6 +262,42 @@ final class AppState {
     func refreshSelection() {
         guard let code = selectedCache?.code else { return }
         selectedCache = lists.caches.first { $0.code == code }
+    }
+
+    // MARK: - Logs and images from geocaching.com
+
+    /// Whether the selected cache can be refreshed right now.
+    var canRefreshSelectedCache: Bool {
+        web.isEnabled && web.isSignedIn && selectedCache != nil && lists.currentName != nil
+            && !cacheRefresh.isRunning
+    }
+
+    /// Fetches the newest logs of the selected cache and, if wanted, their images.
+    func refreshSelectedCache() {
+        guard let code = selectedCache?.code, let name = lists.currentName else { return }
+        let list = lists.store.url(of: name)
+        Task {
+            await cacheRefresh.refresh(code: code, list: list, account: web)
+            // lets the detail view read logs, images and the time of the refresh again
+            waypointRevision += 1
+        }
+    }
+
+    /// Fetches one image the user is looking at and answers with its file name.
+    func downloadImage(_ image: CacheImage) async -> String? {
+        guard let name = lists.currentName else { return nil }
+        let list = lists.store.url(of: name)
+        do {
+            try web.check()
+            let fileName = try await web.provider.download(image, into: web.images)
+            try await Task.detached(priority: .userInitiated) {
+                try CacheDatabase(url: list).setImageFile(fileName, id: image.id, cacheCode: image.cacheCode)
+            }.value
+            return fileName
+        } catch {
+            web.handle(error)
+            return nil
+        }
     }
 }
 

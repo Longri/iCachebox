@@ -44,6 +44,22 @@ enum GeocachingKeys {
         return GeocachingEnvironment(authorizationURL: authorization, tokenURL: token, apiBaseURL: api)
     }
 
+    /// Where the web pages lie (logs, images). Production unless `GeocachingKeys.plist` names something
+    /// else - the two keys exist only to play the whole way through against a server of one's own, because
+    /// a test against geocaching.com itself would mean signing in there with a real account.
+    static func webAddresses(bundle: Bundle = .main) -> GCWebSession.Addresses {
+        let values = fileValues(in: bundle) ?? [:]
+        var addresses = GCWebSession.Addresses()
+        if let web = URL(string: string(values["WebBaseURL"])), web.host != nil {
+            addresses.web = web
+            addresses.imageCDN = web
+        }
+        if let images = URL(string: string(values["WebImageBaseURL"])), images.host != nil {
+            addresses.imageCDN = images
+        }
+        return addresses
+    }
+
     /// `GeocachingKeys.plist` from the bundle.
     private static func fileValues(in bundle: Bundle) -> [String: Any]? {
         guard let url = bundle.url(forResource: "GeocachingKeys", withExtension: "plist"),

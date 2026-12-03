@@ -13,6 +13,7 @@ struct SettingsView: View {
         @Bindable var app = state
         @Bindable var map = state.map
         @Bindable var options = state.approach.options
+        @Bindable var web = state.web
         List {
             CacheboxListText("Funktionsumfang", isHeader: true)
             Picker(selection: $app.featureLevel) {
@@ -41,6 +42,29 @@ struct SettingsView: View {
                              + "Die Karte behält dabei ihre Zoomstufe und damit ihren Detailgrad, zeigt aber einen "
                              + "kleineren Ausschnitt. Mehr Speicher braucht sie dafür nicht, das Zeichnen einer "
                              + "Kachel dauert aber länger.")
+            CacheboxDivider().cacheboxListDivider()
+            CacheboxListText("geocaching.com", isHeader: true)
+            Toggle(isOn: $web.isEnabled) {
+                Label("Logs und Bilder laden", systemImage: "arrow.down.circle")
+            }
+            .cacheboxListRow(index: 2)
+            CacheboxListText("Geocaching HQ hat iCacheBox keinen Schlüssel für die offizielle Schnittstelle "
+                             + "gegeben. Die Logs und Bilder kommen deshalb von denselben Seiten, die die "
+                             + "Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den "
+                             + "Nutzungsbedingungen nicht gedeckt – im schlimmsten Fall sperrt Groundspeak das "
+                             + "Konto. Nichts davon läuft von allein: geladen wird nur, wenn du im Menü eines "
+                             + "Caches „Logs aktualisieren“ wählst.")
+            if web.isEnabled {
+                webAccountRow(web)
+                if let error = web.lastError {
+                    CacheboxListText(error)
+                }
+                Toggle(isOn: $web.downloadsImages) {
+                    Label("Bilder gleich mitladen", systemImage: "photo.on.rectangle")
+                }
+                .cacheboxListRow(index: 4)
+                CacheboxListText("Aus geholt iCacheBox ein Bild erst, wenn du es öffnest.")
+            }
             CacheboxDivider().cacheboxListDivider()
             CacheboxListText("Annäherung", isHeader: true)
             Picker(selection: $options.distance) {
@@ -83,11 +107,42 @@ struct SettingsView: View {
         }
         .cacheboxPage()
         .navigationTitle("Einstellungen")
+        .sheet(isPresented: $web.showsSignIn) {
+            GeocachingWebSignInView(url: state.web.session.signInURL) { cookie in
+                Task { await state.web.finishSignIn(cookie: cookie) }
+            }
+        }
         .onChange(of: options.distance) { settingsChanged() }
         .onChange(of: options.worksInBackground) { settingsChanged() }
         .task(id: scenePhase) {
             // the permission may have been given in the system settings meanwhile
             if scenePhase == .active { await state.approach.refreshAuthorization() }
+        }
+    }
+
+    /// Sign in or out at geocaching.com. The sign-in itself happens on its own page in a web view.
+    @ViewBuilder
+    private func webAccountRow(_ web: GeocachingWebAccount) -> some View {
+        if web.isWorking {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Anmeldung wird geprüft …")
+            }
+            .cacheboxListRow(index: 3)
+        } else if let name = web.username {
+            Button(role: .destructive) {
+                web.signOut()
+            } label: {
+                Label("Abmelden (\(name))", systemImage: "person.crop.circle.badge.minus")
+            }
+            .cacheboxListRow(index: 3)
+        } else {
+            Button {
+                web.showsSignIn = true
+            } label: {
+                Label("Bei geocaching.com anmelden", systemImage: "person.crop.circle.badge.plus")
+            }
+            .cacheboxListRow(index: 3)
         }
     }
 

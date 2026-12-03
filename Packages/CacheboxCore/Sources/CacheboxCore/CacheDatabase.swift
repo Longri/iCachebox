@@ -445,6 +445,29 @@ public final class CacheDatabase {
         }
     }
 
+    /// Writes the images of the logs that were just read. Only images of exactly those logs are touched:
+    /// the server answers with the newest logs only, and the images of older logs must stay (as their logs
+    /// do). Answers with the files of the images that are gone.
+    @discardableResult
+    public func replaceLogImages(_ images: [CacheImage], cacheCode: String, logIDs: [String]) throws -> [String] {
+        guard !logIDs.isEmpty else { return [] }
+        return try db.transaction {
+            let touched = Set(logIDs)
+            let keep = Set(images.map(\.id))
+            let gone = try db.prepare("""
+                SELECT id, log_id, file_name FROM images WHERE cache_code = ? AND kind = 'log'
+                """).rows([cacheCode]) { (id: $0.string(0), log: $0.optionalString(1), file: $0.optionalString(2)) }
+                .filter { image in
+                    guard let log = image.log, touched.contains(log) else { return false }
+                    return !keep.contains(image.id)
+                }
+            let delete = try db.prepare("DELETE FROM images WHERE cache_code = ? AND id = ?")
+            for image in gone { try delete.run([cacheCode, image.id]) }
+            for image in images { try upsert(image) }
+            return gone.compactMap(\.file)
+        }
+    }
+
     /// Notes that an image lies in the cache's image folder (or, with `nil`, that it does not any more).
     public func setImageFile(_ fileName: String?, id: String, cacheCode: String) throws {
         try db.prepare("UPDATE images SET file_name = ? WHERE cache_code = ? AND id = ?")

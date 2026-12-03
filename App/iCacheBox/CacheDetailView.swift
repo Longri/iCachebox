@@ -12,6 +12,12 @@ final class SelectedCacheDetails {
         var waypoints: [Waypoint]
         var logs: [CacheLog]
         var trackables: [Trackable]
+        /// Images of the listing (Cachebox: spoiler).
+        var spoilers: [CacheImage] = []
+        /// Images of the logs, by log id.
+        var logImages: [String: [CacheImage]] = [:]
+        /// When the logs were last fetched from geocaching.com.
+        var logsUpdated: Date?
     }
 
     private(set) var value: Details?
@@ -31,9 +37,13 @@ final class SelectedCacheDetails {
         }
         let loaded = await Task.detached(priority: .userInitiated) { () -> Details? in
             guard let database = try? CacheDatabase(url: list), let cache = try? database.cache(code: code) else { return nil }
+            let updated = database.info(CacheRefresh.updatedKey(code)).flatMap(Double.init)
             return Details(cache: cache, waypoints: (try? database.waypoints(cacheCode: code)) ?? [],
                            logs: (try? database.logs(cacheCode: code)) ?? [],
-                           trackables: (try? database.trackables(cacheCode: code)) ?? [])
+                           trackables: (try? database.trackables(cacheCode: code)) ?? [],
+                           spoilers: (try? database.images(cacheCode: code, kind: .spoiler)) ?? [],
+                           logImages: (try? database.logImages(cacheCode: code)) ?? [:],
+                           logsUpdated: updated.map { Date(timeIntervalSince1970: $0) })
         }.value
         guard !Task.isCancelled else { return }
         value = loaded
@@ -53,6 +63,7 @@ struct CacheDetailView: View {
 
     @Environment(AppState.self) private var state
     @State private var descriptionHeight: CGFloat = 200
+    @State private var gallery: GalleryRequest?
 
     private var details: SelectedCacheDetails.Details? { state.selectedDetails }
 
@@ -74,6 +85,55 @@ struct CacheDetailView: View {
             .navigationTitle(state.selectedCache?.name ?? "Cache")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .fullScreenCover(item: $gallery) { request in
+            CacheImageGallery(images: request.images, index: request.index)
+                .environment(state)
+        }
+    }
+
+    /// Which images the gallery shows, and which one first.
+    struct GalleryRequest: Identifiable {
+        var id: String { (images.first?.id ?? "") + "#\(index)" }
+        var images: [CacheImage]
+        var index: Int
+    }
+
+    /// What the running refresh does, and what it brought in afterwards.
+    @ViewBuilder
+    private var refreshBanner: some View {
+        let refresh = state.cacheRefresh
+        if refresh.isRunning {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(refresh.phase.text).font(.footnote)
+                Spacer()
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        } else if let error = refresh.errorMessage {
+            banner(error, systemImage: "exclamationmark.triangle", color: .orange) {
+                state.cacheRefresh.errorMessage = nil
+            }
+        } else if let message = refresh.message {
+            banner(message, systemImage: "checkmark.circle", color: .green) {
+                state.cacheRefresh.message = nil
+            }
+        }
+    }
+
+    private func banner(_ text: String, systemImage: String, color: Color,
+                        close: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage).foregroundStyle(color)
+            Text(text).font(.footnote)
+            Spacer()
+            Button("Schließen", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 8)
     }
 
     private var part: Binding<MainView> {
@@ -90,13 +150,13 @@ struct CacheDetailView: View {
             .pickerStyle(.segmented)
             .padding()
 
+            refreshBanner
+
             if let details {
                 switch part.wrappedValue {
                 case .waypoints: waypoints(details)
                 case .logs: logs(details)
-                case .spoiler:
-                    ContentUnavailableView("Spoiler", systemImage: "photo",
-                                           description: Text("Spoilerbilder werden noch nicht geladen."))
+                case .spoiler: spoilers(details)
                 default: description(details, summary)
                 }
             } else if state.details.missingCode == summary.code {
@@ -353,27 +413,99 @@ struct CacheDetailView: View {
     }
 
     private func logs(_ details: SelectedCacheDetails.Details) -> some View {
-        List(details.logs) { log in
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Image(systemName: log.type.symbol).foregroundStyle(log.type.color)
-                    Text(log.finder).font(.subheadline.weight(.semibold))
-                    Spacer()
-                    if let date = log.date {
-                        Text(date.formatted(date: .numeric, time: .omitted))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        List {
+            ForEach(details.logs) { log in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Image(systemName: log.type.symbol).foregroundStyle(log.type.color)
+                        Text(log.finder).font(.subheadline.weight(.semibold))
+                        if let findCount = log.findCount {
+                            Text("(\(findCount))").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if log.usedFavoritePoint {
+                            Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                                .accessibilityLabel("Favoritenpunkt")
+                        }
+                        Spacer()
+                        if let date = log.date {
+                            Text(date.formatted(date: .numeric, time: .omitted))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    Text(log.type.title).font(.caption).foregroundStyle(.secondary)
+                    Text(log.text).font(.subheadline)
+                    logImages(details.logImages[log.id] ?? [])
                 }
-                Text(log.type.title).font(.caption).foregroundStyle(.secondary)
-                Text(log.text).font(.subheadline)
+                .accessibilityElement(children: .contain)
             }
-            .accessibilityElement(children: .combine)
+            if let updated = details.logsUpdated {
+                Text("Logs von geocaching.com, \(updated.formatted(date: .numeric, time: .shortened))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden)
+            }
         }
         .overlay {
             if details.logs.isEmpty {
                 ContentUnavailableView("Keine Logs", systemImage: "text.bubble",
                                        description: Text("Die importierte Datei enthielt keine Logs zu diesem Cache."))
+            }
+        }
+    }
+
+    /// The images of one log, in a row below its text.
+    @ViewBuilder
+    private func logImages(_ images: [CacheImage]) -> some View {
+        if !images.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(images) { image in
+                        Button {
+                            gallery = GalleryRequest(images: images,
+                                                     index: images.firstIndex(of: image) ?? 0)
+                        } label: {
+                            CacheImageThumbnail(image: image, side: 72)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    /// The images of the listing (Cachebox: spoiler).
+    @ViewBuilder
+    private func spoilers(_ details: SelectedCacheDetails.Details) -> some View {
+        if details.spoilers.isEmpty {
+            ContentUnavailableView {
+                Label("Keine Spoilerbilder", systemImage: "photo")
+            } description: {
+                Text(state.web.isEnabled
+                     ? "Hole die Bilder über „Logs aktualisieren“ im Menü des Caches."
+                     : "Bilder kommen von geocaching.com. Schalte den Zugriff in Mehr › Einstellungen ein.")
+            }
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                    ForEach(details.spoilers) { image in
+                        Button {
+                            gallery = GalleryRequest(images: details.spoilers,
+                                                     index: details.spoilers.firstIndex(of: image) ?? 0)
+                        } label: {
+                            VStack(spacing: 4) {
+                                CacheImageThumbnail(image: image, side: 100)
+                                Text(image.title)
+                                    .font(.caption2)
+                                    .lineLimit(1)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding()
             }
         }
     }

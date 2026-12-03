@@ -150,7 +150,7 @@ extension AppState {
 
     /// The selected cache (Cachebox `CacheContextMenu`), for description, waypoints, logs and spoiler.
     func cacheEntries(_ cache: CacheSummary) -> [MenuEntry] {
-        [
+        var entries = [
             MenuEntry("Auf der Karte", systemImage: "map", runsImmediately: true) { [weak self] in
                 self?.select(cache, show: .map)
             },
@@ -176,14 +176,23 @@ extension AppState {
                 if let url = self?.selectedCacheURL { UIApplication.shared.open(url) }
             },
             .divider("api"),
-            // TODO: Aktualisieren über die API, Solver (Cachebox: cache menu)
-            MenuEntry("Aktualisieren", systemImage: "arrow.clockwise", isDisabled: true, level: .expert) {},
             MenuEntry("Solver", systemImage: "function", isDisabled: true, level: .expert) {},
             .divider("delete"),
             MenuEntry("Aus der Liste löschen", systemImage: "trash", role: .destructive, level: .advanced) {
                 [weak self] in self?.details.confirmDelete = true
             },
-        ].shown(at: featureLevel)
+        ]
+        // Logs and images from geocaching.com. The entry is only there once the user has switched the web
+        // provider on in the settings - no second gate by "Funktionsumfang" on top of that decision.
+        if web.isEnabled, let index = entries.firstIndex(where: { $0.id == "divider-api" }) {
+            entries.insert(
+                MenuEntry(cacheRefresh.isRunning(cache.code) ? "Wird aktualisiert …" : "Logs aktualisieren",
+                          systemImage: "arrow.clockwise", id: "refresh",
+                          isDisabled: !canRefreshSelectedCache, runsImmediately: true) { [weak self] in
+                    self?.refreshSelectedCache()
+                }, at: index + 1)
+        }
+        return entries.shown(at: featureLevel)
     }
 
     /// Map, theme, style and overlays, map rotation and a waypoint at the map center (Cachebox

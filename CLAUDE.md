@@ -38,6 +38,13 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `GeocachingAuthenticator.swift` (Actor: hält die Tokens, erneuert sie bei mehreren Wartenden nur einmal,
     wirft einen abgelehnten Refresh-Token weg), `GeocachingAPI.swift` (`GET /v1/users/me`, Wiederholung nach
     401, 429 = Ratelimit)
+  - `Geocaching/Web/` – die Seiten, die die Webseite selbst benutzt (Endpunkte aus c:geo, Apache-2.0,
+    Commit `5c2242e`, nachgesehen am 29.11.2026; kein Code übernommen): `GCWebSession.swift` (Actor mit dem
+    Sitzungs-Cookie `gspkauth` im Schlüsselbund, `GCWebError` mit deutschen Texten, 302/401 = abgelaufen,
+    403 = gesperrt, 429 = Ratelimit, keine Wiederholung), `GCWebParser.swift` (ohne Netz und damit testbar:
+    `serverparameters/params` → Nutzer, `userToken` der Cache-Seite, `seek/geocache.logbook` → Logs samt
+    `Images`, Listing-Bilder aus der Seite), `GCWebProvider.swift` (Actor: Cache-Seite, dann Logbuch,
+    dann Bilder laden), `CacheImageStore.swift` (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
     (`GeocachingEndToEndTests.swift`, `TinyHTTPServer` auf 127.0.0.1)
@@ -199,6 +206,12 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `GeocachingKeys.plist` im Bundle, sonst aus der Info.plist; Vorlage `GeocachingKeys-Beispiel.plist`, die
     echte Datei steht in `.gitignore`), `AccountView.swift` (Mehr › Geocaching-Konto, `SignInButton`);
     Rückleitung `icachebox://oauth` als `CFBundleURLTypes` in `iCacheBox-Info.plist`
+  - Logs und Bilder von der Webseite: `GeocachingWebAccount.swift` (Schalter `geocaching.web.enabled`,
+    Name, „Bilder gleich mitladen“), `GeocachingWebSignInView.swift` (`WKWebView` ohne eigenen Speicher,
+    nimmt nach der Anmeldung nur das Cookie), `CacheRefresh.swift` (`AppState.refreshSelectedCache`:
+    schreiben im Hintergrund, dann die Bilder nacheinander laden; Banner über der Ansicht),
+    `CacheImages.swift` (`CacheImageCache` = NSCache + ImageIO-Vorschauen, `CacheImageThumbnail`,
+    `CacheImageGallery` mit `ZoomScrollView` für Pinch und Doppeltipp)
   - Kartendownload: `MapCatalog.swift` (Freizeitkarte-Repository-XML), `MapLibrary.swift` (Hintergrund-`URLSession`,
     MD5-Prüfung, Entpacken nach `Documents/Maps` bzw. `Documents/Themes`), `ZipArchive.swift`, `MapDownloadView.swift`
   - Version `1.0.0.<Commits>`: `MARKETING_VERSION` = 1.0.0, Build-Phase „Version aus Git“ (läuft nach der
@@ -576,6 +589,34 @@ obenauf“ beim gewählten Cache auf „liegt über den anderen Caches“ gestel
 jetzt darüber. Keine neuen Screenshots nötig (die Reihenfolge sieht man nur, wenn sich Symbole decken, was in
 keinem Bild der Anleitung vorkommt), an der Website nichts zu ändern: Der Funktionskatalog listet keine Ebene
 und keine der Beschreibungen wird durch die Änderung falsch.
+
+Logs und Bilder von geocaching.com holen (seit 3.12.2026, bewusst anders als Cachebox): Die offizielle
+Schnittstelle bleibt ohne Schlüssel (siehe oben), deshalb kommen Logs und Bilder von denselben Seiten, die
+die Webseite selbst benutzt – die Endpunkte stehen so in c:geo (Apache-2.0, Commit `5c2242e`). Das ist keine
+dokumentierte Schnittstelle und von den Nutzungsbedingungen nicht gedeckt; im schlimmsten Fall sperrt
+Groundspeak das Konto. Darum: Mehr › Einstellungen › geocaching.com ist im Auslieferungszustand aus und sagt
+das in klaren Worten, und nichts läuft von allein – geladen wird nur auf „Logs aktualisieren“ im Menü eines
+Caches. Angemeldet wird auf der Seite von geocaching.com selbst in einem `WKWebView`; iCacheBox fragt kein
+Passwort, übernimmt nur das Sitzungs-Cookie `gspkauth` und legt es in den Schlüsselbund (Cachebox tat das
+für die alte OAuth-1.0a-Anmeldung über `gc-oauth.longri.de` ähnlich, siehe oben). Geholt werden die neuesten
+35 Logs (c:geo `NUMBER_OF_LOGS`) mit Fundzahl, Favoritenpunkt und ihren Bildern sowie die Bilder des
+Listings (Cachebox: Spoiler). Gespeichert wird in der Listendatenbank (Schema 4: Tabelle `images`, Logs mit
+`find_count`/`favorite_point`; die Migration ist jetzt idempotent und holt Listen der Versionen 1, 2 und 3
+ab); `mergeLogs` löscht nie etwas, alte Logs bleiben also stehen, und `replaceLogImages` fasst nur die
+Bilder der gerade geholten Logs an. Die Bilder liegen unter `Documents/Images/<GC-Code>/`, einzeln geladen
+oder gleich mit („Bilder gleich mitladen“). Angezeigt werden sie als Vorschau im Log und im Reiter
+„Spoiler“, ein Tipp öffnet die Galerie (`CacheImages.swift`): wischen, Pinch-Zoom bis 8×, Doppeltipp auf 3×
+und zurück, Titel und Beschreibung unten, Teilen. Abweichungen: Cachebox holt dasselbe über die offizielle
+API (mit Schlüssel) und kennt den Umweg über die Webseite nicht; kein Loggen, kein Hochladen, kein
+Aktualisieren ganzer Listen, kein Hintergrundlauf; der Reiter „Spoiler“ zeigt die Listing-Bilder statt
+Cachebox' eigener Spoiler-Verwaltung. Geprüft: 119 Tests im Paket (Parser gegen erfundene Fixtures,
+Sitzung, Zusammenführen der Logs, Bildspeicher) und im Simulator der ganze Weg gegen einen lokalen
+Testserver statt geocaching.com – Aktualisieren („5 Logs geladen, 5 neu, 5 Bilder, 5 heruntergeladen“),
+Vorschauen, Galerie mit Wischen und Pinch-Zoom hinein und heraus, Spoiler-Reiter, Neustart, Migration einer
+Version-2-Liste. Nicht geprüft: die echte Anmeldung bei geocaching.com und echte Cache-Seiten (dafür müsste
+ein Konto benutzt werden, siehe oben), der Doppeltipp (zwei Tipps lassen sich über die Simulator-Steuerung
+nicht schnell genug hintereinander schicken), Premium-Caches, sehr viele Bilder, echtes Gerät, iPad,
+VoiceOver.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

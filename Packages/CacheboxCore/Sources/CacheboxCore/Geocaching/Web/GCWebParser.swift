@@ -64,15 +64,25 @@ public enum GCWebParser {
         firstMatch("[?&]guid=([0-9a-fA-F-]+)", in: url)
     }
 
+    /// Which hosts a cache image may come from. Normally geocaching.com's two image hosts; against a test
+    /// server of one's own it is that server.
+    public static func imageHostPattern(for imageCDN: URL) -> String {
+        let host = imageCDN.host() ?? ""
+        guard !host.hasSuffix("geocaching.com") else { return "img(?:cdn)?\\.geocaching\\.com" }
+        let port = imageCDN.port.map { ":\($0)" } ?? ""
+        return NSRegularExpression.escapedPattern(for: host + port)
+    }
+
     /// The images of the listing itself (Cachebox: spoiler) out of the cache page.
     ///
     /// Deliberately more tolerant than c:geo's `PATTERN_SPOILER_IMAGE`, which expects the old list markup:
     /// every link to a full-size cache image counts, its link text is the title. Log images
     /// (`/cache/log/…`) are left out - those come from the logbook with their log.
-    public static func spoilerImages(in html: String, cacheCode: String) -> [CacheImage] {
+    public static func spoilerImages(in html: String, cacheCode: String,
+                                     imageHost: String = "img(?:cdn)?\\.geocaching\\.com") -> [CacheImage] {
         // The link text is the title. As in c:geo, a `data-title` holding its own markup is skipped first -
         // its `>` would otherwise end the tag for the regular expression.
-        let pattern = "<a[^>]*?\\shref=[\"'](https?://img(?:cdn)?\\.geocaching\\.com/cache/(?!log/)[^\"'.]+"
+        let pattern = "<a[^>]*?\\shref=[\"'](https?://\(imageHost)/cache/(?!log/)[^\"'.]+"
             + "\\.(?:jpg|jpeg|png|gif|bmp|JPG|JPEG|PNG|GIF|BMP))[\"'][^>]*>(?:[^>]*</strong>[^>]+>)?(.*?)</a>"
         var images: [CacheImage] = []
         var seen = Set<String>()

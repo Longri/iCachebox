@@ -48,7 +48,10 @@ public actor GCWebProvider {
         let logbook = try GCWebParser.logbook(data, cacheCode: cacheCode, dateFormat: format,
                                               imageCDN: addresses.imageCDN)
         return Fetched(logs: logbook.logs, logImages: logbook.images,
-                       spoilers: includeSpoilers ? GCWebParser.spoilerImages(in: page, cacheCode: cacheCode) : [],
+                       spoilers: includeSpoilers
+                           ? GCWebParser.spoilerImages(in: page, cacheCode: cacheCode,
+                                                       imageHost: GCWebParser.imageHostPattern(for: addresses.imageCDN))
+                           : [],
                        galleryCount: GCWebParser.gallery(in: page)?.count)
     }
 

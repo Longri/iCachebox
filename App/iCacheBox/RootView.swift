@@ -79,6 +79,7 @@ private struct MainScreen: View {
             state.updateApproachWatching()
             // the sign-in of the last launch: name from UserDefaults, numbers from the API
             Task { await state.account.restore() }
+            Task { await state.web.restore() }
             await state.openList(state.lists.currentName)
         }
         // details of the selected cache for the cache views, the compass and the menus; again after a change of the
