@@ -470,7 +470,7 @@ echtes Gerät, iPad, VoiceOver, Querformat. Anleitung um den Abschnitt „Mein P
 
 Geprüfte Sackgasse, Bewertungen (23.11.2026): GCVote war einmal gebaut (Client, Paket-Import zu 100 Caches,
 Sternanzeige, Filter, Sortierung, Schema 3) und ist auf Wunsch wieder entfernt worden (Commit „Import, show and
-filter GCVote ratings like Cachebox“ und sein Revert; der Code steht noch auf dem Branch `gcvote-bewertungen`).
+filter GCVote ratings like Cachebox“ und sein Revert; der Code steht in der Historie von main, Commit `b810713`).
 Grund: gcvote.com antwortet auf jede Anfrage mit „410 Gone“, der Spiegel `ssl.webpack.de/gcvote.com` antwortet gar
 nicht. Der Nachfolger cachevote.org lebt (Express/nginx, laut Startseite ~239.000 Bewertungen), ist aber eine
 Browser-Erweiterung für geocaching.com: Öffentlich erreichbar ist nur `https://cachevote.org/api/banner/<GC-Code>`,
