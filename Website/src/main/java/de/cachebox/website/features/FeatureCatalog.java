@@ -100,9 +100,9 @@ public final class FeatureCatalog {
                             + "ist eine Browser-Erweiterung für geocaching.com ohne Schnittstelle für Apps.", List.of(
                     new Feature("geocaching-live-01", "Geocaching-Konto verbinden und API-Zugriff autorisieren", false),
                     new Feature("geocaching-live-02", "Cache-Status prüfen und Cache-Daten aktualisieren", false),
-                    new Feature("geocaching-live-03", "Caches um GPS-Position, Kartenmitte oder Koordinaten importieren", false),
-                    new Feature("geocaching-live-04", "Suchradius, maximale Anzahl, Veröffentlichungsdatum und Importkategorie festlegen", false),
-                    new Feature("geocaching-live-05", "Nur verfügbare Caches, eigene und gefundene ausschließen", false),
+                    new Feature("geocaching-live-03", "Caches um GPS-Position, Kartenmitte, einen gesuchten Ort oder eingetippte Koordinaten importieren", true),
+                    new Feature("geocaching-live-04", "Suchradius, maximale Anzahl, Titel, Owner, Veröffentlichungsdatum und Zielliste festlegen", true),
+                    new Feature("geocaching-live-05", "Nur verfügbare Caches, eigene und gefundene ausschließen (die letzten beiden nur mit Premium-Konto)", true),
                     new Feature("geocaching-live-06", "Online nach Titel, Owner oder GC-Code suchen", false),
                     new Feature("geocaching-live-07", "Pocket Queries von geocaching.com laden", true),
                     new Feature("geocaching-live-08", "Logs, Logs von Freunden und Logbilder nachladen", false),

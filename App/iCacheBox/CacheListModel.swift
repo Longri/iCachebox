@@ -309,4 +309,43 @@ final class CacheListModel {
     func cancelImport() {
         importWork?.cancel()
     }
+
+    /// Writes caches that did not come out of a file into a list (created if needed) and opens it.
+    ///
+    /// The way the downloaded caches of `CacheDownloadView` take (Cachebox `ImportGCPosition` writes its
+    /// search result into the category the dialog names). The same `upsert` as the GPX import, so a cache
+    /// that is already in the list keeps the user's note, favourite mark, found mark and corrected
+    /// coordinates, and its listing text is not wiped by the search, which carries none.
+    @discardableResult
+    func importCaches(_ caches: [Geocache], into listName: String?) async -> GPXImportResult {
+        var result = GPXImportResult()
+        guard !caches.isEmpty else { return result }
+        let name: String
+        do {
+            if let listName, lists.contains(where: { $0.name == listName }) {
+                name = listName
+            } else {
+                name = try create(listName ?? Self.defaultListName)
+            }
+        } catch {
+            importStatus = ImportStatus(listName: listName ?? "", error: error.localizedDescription)
+            return result
+        }
+        let url = store.url(of: name)
+        result = await Task.detached(priority: .userInitiated) { () -> GPXImportResult in
+            var counted = GPXImportResult()
+            guard let database = try? CacheDatabase(url: url) else { return counted }
+            try? database.transaction {
+                for cache in caches {
+                    let known = (try? database.cacheExists(cache.code)) ?? false
+                    try database.upsert(cache)
+                    if known { counted.updatedCaches += 1 } else { counted.newCaches += 1 }
+                }
+            }
+            return counted
+        }.value
+        reloadLists()
+        await open(name)
+        return result
+    }
 }

@@ -107,6 +107,47 @@ Ein Tipp auf eine Zeile holt die ZIP-Datei und importiert sie gleich. Wohin, sag
 Denselben Weg gibt es im Importfenster unter **Pocket Queries von geocaching.com …**. Pocket Queries anlegen
 und erzeugen lassen kannst du weiter nur auf geocaching.com selbst, und nur als Premium-Mitglied.
 
+### Caches um einen Punkt herunterladen
+
+![Caches herunterladen](bilder/caches-herunterladen.png)
+
+Für eine schnelle Runde brauchst du keine Pocket Query: **Caches herunterladen …** im Menü der Cacheliste
+(oder im ⋯-Menü, oder im Importfenster) sucht Caches rund um einen Punkt – wie der Dialog „Import über
+Position“ in Cachebox. Auch dafür muss der Zugriff auf geocaching.com eingeschaltet und angemeldet sein.
+
+Oben steht der Mittelpunkt. Woher er kommt, sagen die drei Knöpfe darunter:
+
+- **Vom GPS** – deine jetzige Position.
+- **Von Karte** – der Mittelpunkt der Karte, so wie du sie zuletzt verschoben hast.
+- **Ort** – ein Feld für einen Namen; **Suchen** daneben zeigt die Treffer, ein Tipp darauf setzt den
+  Mittelpunkt.
+
+Ein Tipp auf den gelben Koordinaten-Knopf öffnet wie überall die Koordinateneingabe, du kannst den Punkt also
+auch von Hand eintippen.
+
+Darunter stellst du ein, was geholt wird:
+
+- **Radius** in Kilometern, mit **−** und **+** in Schritten. Gesucht wird von innen nach außen; am Rand des
+  Radius hört iCacheBox auf.
+- **Max. Caches** – die Obergrenze. Sie schützt dich davor, in einer Großstadt tausende Dosen zu laden.
+- **Titel** und **Owner** – nur Caches, deren Name das Wort enthält bzw. die diesem Owner gehören.
+- **veröffentlicht** – der Knopf links schaltet durch **X** (egal), **<=** (vorher), **=** (genau an dem Tag)
+  und **>=** (danach); daneben wählst du das Datum.
+- **Liste** – wohin die Caches sollen. Steht dort ein noch unbekannter Name, wird die Liste angelegt und
+  danach geöffnet.
+- **Nur verfügbare** lässt deaktivierte und archivierte Caches weg. **Keine eigenen** und **Keine Funde**
+  blenden deine eigenen Dosen und deine Funde aus – das kann geocaching.com nur für Premium-Mitglieder, der
+  Dialog sagt es dir.
+
+**Suchen** holt die Treffer und schreibt sie in die Liste; darunter steht danach, wie viele es waren und wie
+viele davon neu sind. Vorhandene Caches werden aktualisiert, deine Notiz, Favoriten, Fund-Markierungen und
+korrigierten Koordinaten bleiben wie beim GPX-Import erhalten. Premium-Caches, die geocaching.com dir ohne
+Koordinaten schickt, werden gezählt und übersprungen.
+
+Was so geladen wird, ist eine Übersicht: Name, Typ, Größe, D/T, Owner, Favoritenpunkte und Position.
+**Beschreibung, Hinweis, Wegpunkte und Logs sind nicht dabei** – die holt **Logs aktualisieren** beim
+einzelnen Cache (siehe „Logs und Bilder von geocaching.com laden“).
+
 ## Listen verwalten
 
 ![Listen wechseln](bilder/listenmenue.png)
@@ -644,9 +685,10 @@ keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an d
 
 ## Noch nicht enthalten
 
-Im Vergleich zu Cachebox für Android fehlen noch: Laden und Aktualisieren ganzer Listen über die
-Geocaching-API (Logs und Bilder einzelner Caches holt iCacheBox über die Webseite, siehe „Logs und Bilder von
-geocaching.com laden“), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
+Im Vergleich zu Cachebox für Android fehlen noch: die Geocaching-API selbst (Caches um einen Punkt herum,
+Pocket Queries sowie Logs und Bilder einzelner Caches holt iCacheBox stattdessen über die Webseite – siehe
+„Caches um einen Punkt herunterladen“ und „Logs und Bilder von geocaching.com laden“; eine ganze Liste auf
+einmal aktualisieren geht damit noch nicht), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
 Tracks, Trackables, Foto, Video und Sprachnotiz, Schnell-Entwurf und automatisches Sortieren sowie eine
 eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im

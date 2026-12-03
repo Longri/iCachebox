@@ -136,6 +136,10 @@ extension AppState {
             MenuEntry("GPX importieren …", systemImage: "square.and.arrow.down") { [weak self] in
                 self?.listUI.showImport = true
             },
+            // Cachebox `ImportGCPosition` ("Import über Position"), there over the official API
+            MenuEntry("Caches herunterladen …", systemImage: "antenna.radiowaves.left.and.right") {
+                [weak self] in self?.listUI.showDownload = true
+            },
             MenuEntry("Listen verwalten …", systemImage: "folder") { [weak self] in self?.listUI.showLists = true },
             MenuEntry("Caches löschen", systemImage: "trash", isDisabled: lists.caches.isEmpty, level: .advanced,
                       entries: CacheListView.DeleteChoice.allCases.map { choice in

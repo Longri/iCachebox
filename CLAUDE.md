@@ -60,7 +60,11 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `GCPocketQuery.swift` (`GCPocketQuery` = eine erzeugte Pocket Query, Parser für `pocket/default.aspx`
     – Tabelle `uxOfflinePQTable`, Download `pocket/downloadpq.ashx?g=…&src=web` wie c:geo
     `GCParser.searchPocketQueries`/`GCList.getDownloadUrl`; Spalten werden nicht wie dort über ihre Nummer,
-    sondern über ihre Form gesucht), `CacheImageStore.swift`
+    sondern über ihre Form gesucht), `GCWebSearch.swift` (`GCCacheSearch` = die Suche um einen Punkt mit
+    allen Parametern der Webseite, `PlacedComparison` = Cachebox' Knopf `X/<=/=/>=`; dazu in `GCWebParser`
+    `tokenURL`/`token` für `account/oauth/token` und `searchURL`/`searchPage` für
+    `api/proxy/web/search/v2`, und `GCWebProvider.search` mit Seitenlauf, Radius-Abbruch und
+    `SearchOutcome`; Endpunkte und Parameter aus c:geo `GCWebAPI.WebApiSearch`), `CacheImageStore.swift`
     (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
@@ -229,6 +233,10 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `PocketQueryModel` holt die Liste und lädt eine Query, `AppState.lists.importFiles(…, removeAfterImport: true)`
     importiert die ZIP; Ziel „Liste je Pocket Query“ = eine Liste mit dem Namen der Query, sonst eine
     vorhandene Liste)
+  - Caches herunterladen: `CacheDownloadView.swift` (Cachebox `ImportGCPosition` als Sheet im Tagesskin;
+    `CacheDownloadModel` wählt den Mittelpunkt – Karte, sonst GPS –, sucht Orte mit `MKLocalSearch`, merkt
+    Radius, Obergrenze und die drei Kästchen in UserDefaults `download.*` und schreibt über
+    `CacheListModel.importCaches(_:into:)`), erreichbar aus dem Listen-Menü, dem ⋯-Menü und `ImportView`
   - Logs und Bilder von der Webseite: `GeocachingWebAccount.swift` (Schalter `geocaching.web.enabled`,
     Name, „Bilder gleich mitladen“), `GeocachingWebSignInView.swift` (`WKWebView` ohne eigenen Speicher,
     nimmt nach der Anmeldung nur das Cookie), `CacheRefresh.swift` (`AppState.refreshSelectedCache`:
@@ -793,6 +801,35 @@ Gutes in Ruhe) und im Simulator an sechs eigens in die Liste geschriebenen Logs 
 Farben samt Schwarz und gelbem Hintergrund, Größen, Listen/Zitat/Linie/Link, Klartext) in Hell und Dunkel.
 Nicht geprüft: echte Logs von geocaching.com (dafür müsste wieder das Konto des Nutzers laufen), sehr lange
 Logs mit vielen Tags, verschachtelte Listen, iPad, VoiceOver, echtes Gerät.
+
+Caches um einen Punkt herum laden (seit 3.12.2026, wie Cachebox `ImportGCPosition` „Import über Position“, nur
+ohne API): Cacheliste-Menü bzw. ⋯ „Caches herunterladen …“ (und im Importfenster) öffnet den Cachebox-Dialog:
+Koordinaten-Knopf gelb, darunter Vom GPS / Von Karte / Ort (Ortssuche über `MKLocalSearch` statt Cachebox'
+Nominatim), Radius mit −/+, Max. Caches, Titel, Owner, „veröffentlicht“ mit dem Cachebox-Knopf `X → <= → = → >=`
+und Datum, Zielliste und die drei Kästchen Nur verfügbare / Keine eigenen / Keine Funde. Gesucht wird über
+dieselbe Sitzung wie Logs und Pocket Queries: `GET /account/oauth/token` holt ein kurzlebiges Bearer-Token
+(80 % der Laufzeit gehalten, wie c:geo), damit fragt `GET /api/proxy/web/search/v2` seitenweise (100 je Seite)
+nach `origin`/`dorigin`, `sort=distance`, `ct`/`cs`, `sd`/`sa`, `ho`/`hf`, `fp`, `d`/`t`, `cn`, `hb`,
+`pbd`/`pad`/`psd`+`ped` (Endpunkte und Parameternamen aus c:geo `GCWebAPI.WebApiSearch`, Apache-2.0, Commit
+`5c2242e`; kein Code übernommen). Die Treffer kommen ohne Beschreibung, Hinweis, Wegpunkte und Logs – die holt
+weiter „Logs aktualisieren“ beim einzelnen Cache. Geschrieben wird mit `CacheDatabase.upsert`, ein zweiter Lauf
+hält also Notiz, Favorit, Fund und korrigierte Koordinaten. Abweichungen: Cachebox holt dasselbe über die
+offizielle API (mit Schlüssel) und kennt den Umweg über die Webseite nicht; der Radius wird nicht serverseitig
+gesetzt, sondern die nach Entfernung sortierte Liste bricht beim ersten Cache außerhalb ab; „Keine eigenen“ und
+„Keine Funde“ wirken nur für Premium-Konten (steht im Dialog), Premium-Caches ohne Koordinaten werden gezählt
+und übersprungen statt mit 0/0 gespeichert; kein Cachebox-Feld „Kategorie“ (es gibt keine Kategorien), keine
+Typen-/Größen-/D/T-Auswahl im Dialog (die Parameter stehen in `GCCacheSearch`, die Oberfläche bietet sie noch
+nicht); `properties=callernote` wird nicht mitgeschickt, weil die eigene Notiz hier nicht gelesen wird (die
+Suche in c:geo fragt sie mit). Geprüft: 195 Tests in CacheboxCore (Parameter, Seitenlauf, Token einmal holen
+und nach 401 erneuern, Radius-Abbruch, Premium-Zählung, Parser gegen erfundene Fixtures, dazu der ganze Weg
+über echtes HTTP gegen `TinyHTTPServer`), und im Simulator gegen einen lokalen Testserver statt
+geocaching.com: Vom GPS („43 Caches geladen, 43 neu, 4 nur für Premium-Mitglieder übersprungen“), Ort „Harz“
+(Mittelpunkt wandert, 0 Treffer im Radius), Von Karte (übernimmt genau die Kartenmitte), Titel + Keine Funde
+(genau die zwei erwarteten Treffer, zweiter Lauf meldet 0 neu), neue Liste „Karte“ wird angelegt und geöffnet,
+`pbd` mit dem Tagesversatz auf der Leitung, Token nach einem Neustart neu geholt. Nicht geprüft: die echte
+Suche bei geocaching.com (dafür müsste das Konto des Nutzers laufen), der Owner-Filter und die Datumswahl nur
+in den Tests, nicht im Simulator, sehr große Ergebnisse (1000 Caches), Basic-Konto, iPad, VoiceOver, echtes
+Gerät.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

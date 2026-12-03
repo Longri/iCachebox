@@ -61,6 +61,11 @@ final class GeocachingWebAccount {
         if case .signedIn(let name, _) = status { name } else { nil }
     }
 
+    /// Premium or Charter. Some filters of the cache search work only for those accounts.
+    var isPremiumMember: Bool {
+        if case .signedIn(_, let premium) = status { premium } else { false }
+    }
+
     init(session: GCWebSession = GCWebSession(addresses: GeocachingKeys.webAddresses()),
          images: CacheImageStore = .documents()) {
         self.session = session

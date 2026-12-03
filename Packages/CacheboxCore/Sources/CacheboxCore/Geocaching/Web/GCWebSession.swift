@@ -229,6 +229,8 @@ public actor GCWebSession {
     private var cookie: GCWebCookie?
     private var loadedCookie = false
     private var cachedUser: GCWebUser?
+    /// The short-lived token for `/api/proxy/…`, and when it stops being used.
+    private var bearer: (value: String, until: Date)?
 
     public init(store: any GCWebCookieStoring = GCWebKeychainStore(),
                 http: any GeocachingHTTPClient = GCWebURLSessionClient(),
@@ -256,6 +258,7 @@ public actor GCWebSession {
         self.cookie = cookie
         loadedCookie = true
         cachedUser = nil
+        bearer = nil
         do {
             let user = try await user(forceReload: true)
             guard user.isLoggedIn else { throw GCWebError.sessionExpired("params: nicht angemeldet") }
@@ -270,6 +273,7 @@ public actor GCWebSession {
     public func signOut() {
         cookie = nil
         cachedUser = nil
+        bearer = nil
         loadedCookie = true
         try? store.clear()
     }
@@ -319,9 +323,41 @@ public actor GCWebSession {
     /// A page or a file. Keeps its hands off 401/403: no second try with another identity, no automatic
     /// repeat (connector document, section 6).
     public func data(for url: URL) async throws -> Data {
+        try await data(for: url, bearer: nil)
+    }
+
+    /// An answer of `/api/proxy/…`, the small JSON interface the website's own search page talks to.
+    ///
+    /// Those addresses do not go by the cookie alone: they want the short-lived token that
+    /// `/account/oauth/token` hands to a signed-in visitor (c:geo `GCAuthAPI`). The token is kept until
+    /// shortly before it runs out; a 401 means it is spent after all, and exactly one new one is fetched.
+    public func authorizedData(for url: URL) async throws -> Data {
+        do {
+            return try await data(for: url, bearer: try await token())
+        } catch let error as GCWebError where error.isSessionExpired {
+            bearer = nil
+            return try await data(for: url, bearer: try await token())
+        }
+    }
+
+    /// The token for `/api/proxy/…`, fetched with the session cookie and kept while it lasts.
+    func token() async throws -> String {
+        if let bearer, bearer.until > Date() { return bearer.value }
+        let data = try await data(for: GCWebParser.tokenURL(web: addresses.web), bearer: nil)
+        guard let token = GCWebParser.token(data) else { throw GCWebError.parserChanged("oauth/token") }
+        // the same safety margin c:geo keeps: 80 % of what the server granted
+        bearer = (token.header, Date().addingTimeInterval(max(60, token.expiresIn * 0.8)))
+        return token.header
+    }
+
+    private func data(for url: URL, bearer: String?) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(try currentCookie().header, forHTTPHeaderField: "Cookie")
+        if let bearer {
+            request.setValue(bearer, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+        }
         let (data, response): (Data, HTTPURLResponse)
         do {
             (data, response) = try await http.send(request)

@@ -107,6 +107,8 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
                           forHTTPHeaderField: "Cookie")
         } else {
             next.setValue(nil, forHTTPHeaderField: "Cookie")
+            // the token of /api/proxy is as good as the session; it has no business at another host
+            next.setValue(nil, forHTTPHeaderField: "Authorization")
         }
         return next
     }

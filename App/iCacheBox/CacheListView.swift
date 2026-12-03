@@ -8,6 +8,8 @@ import SwiftUI
 final class CacheListUI {
     var search = ""
     var showImport = false
+    /// "Caches herunterladen" (Cachebox `ImportGCPosition`), from the list menu and the import page.
+    var showDownload = false
     var showLists = false
     var showFilter = false
     var pendingDelete: CacheListView.DeleteChoice?
@@ -72,6 +74,9 @@ struct CacheListView: View {
                     }
                 }
                 .sheet(isPresented: $ui.showImport) { NavigationStack { ImportView(isSheet: true) } }
+                .sheet(isPresented: $ui.showDownload) {
+                    CacheDownloadView().presentationBackground(Color.cacheboxActivity)
+                }
                 .sheet(isPresented: $ui.showLists) { NavigationStack { CacheListsView() } }
                 .sheet(isPresented: $ui.showFilter) { NavigationStack { CacheFilterView() } }
                 .alert(ui.pendingDelete?.title ?? "", isPresented: Binding(get: { ui.pendingDelete != nil },

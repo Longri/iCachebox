@@ -15,6 +15,7 @@ struct ImportView: View {
     @State private var newName = ""
     @State private var showPicker = false
     @State private var showPocketQueries = false
+    @State private var showDownload = false
 
     enum Target: Hashable {
         case current, existing(String), new
@@ -64,6 +65,16 @@ struct ImportView: View {
             CacheboxListText("Holt die fertigen Pocket Queries deines Kontos, ohne Umweg über die Dateien. "
                              + "Dafür muss der Zugriff auf geocaching.com eingeschaltet sein "
                              + "(Mehr › Einstellungen).")
+            CacheboxDivider().cacheboxListDivider()
+            Button {
+                showDownload = true
+            } label: {
+                Label("Caches von geocaching.com suchen …", systemImage: "antenna.radiowaves.left.and.right")
+            }
+            .cacheboxListRow(index: 0)
+            CacheboxListText("Sucht Caches um einen Punkt herum (Cachebox: „Import über Position“) und legt sie "
+                             + "in einer Liste ab. Beschreibung, Hinweis, Wegpunkte und Logs sind dabei nicht "
+                             + "dabei – die holt „Logs aktualisieren“ beim einzelnen Cache.")
             CacheboxListText("Tipp", isHeader: true)
             Text("Eine GPX- oder ZIP-Datei lässt sich auch aus Dateien, Mail oder Safari mit "
                  + "„Teilen › iCacheBox“ öffnen. Sie landet dann in der geöffneten Liste.")
@@ -80,6 +91,9 @@ struct ImportView: View {
         }
         .sheet(isPresented: $showPocketQueries) {
             NavigationStack { PocketQueryView(isSheet: true) }
+        }
+        .sheet(isPresented: $showDownload) {
+            CacheDownloadView().presentationBackground(Color.cacheboxActivity)
         }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [Self.gpxType, .zip, .xml],
                       allowsMultipleSelection: true) { result in

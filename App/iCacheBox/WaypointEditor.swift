@@ -263,7 +263,7 @@ private struct TypeRowStyle: ButtonStyle {
 }
 
 /// `CacheboxButtonStyle` with the faces swapped (Cachebox `CoordinateButton.renderInit`).
-private struct CoordinateButtonStyle: ButtonStyle {
+struct CoordinateButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         configuration.label
