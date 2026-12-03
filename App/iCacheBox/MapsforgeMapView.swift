@@ -638,6 +638,7 @@ final class CacheMapView: MKMapView {
     /// Labels of the Mapsforge tiles, drawn above the map instead of into the tiles (see `MapLabelsView`).
     let labelStore = MapLabelStore()
     private lazy var labelsView = MapLabelsView(store: labelStore)
+    private weak var cachedAnnotationContainer: UIView?
     private lazy var compassButton = MKCompassButton(mapView: self)
     private lazy var scaleView = MKScaleView(mapView: self)
     private let zoomButtons = ZoomButtonsView()
@@ -695,7 +696,8 @@ final class CacheMapView: MKMapView {
         scaleView.legendAlignment = .leading
         zoomButtons.zoomIn.addTarget(self, action: #selector(zoomInTapped), for: .touchUpInside)
         zoomButtons.zoomOut.addTarget(self, action: #selector(zoomOutTapped), for: .touchUpInside)
-        // first, so that the labels stay under the controls and under the annotation views MapKit adds later
+        // under the controls; as soon as MapKit has built its annotation container the layer moves below it
+        // (`placeLabelsBelowAnnotations`)
         addSubview(labelsView)
         labelsView.attach(to: self)
         addSubview(compassButton)
@@ -709,7 +711,52 @@ final class CacheMapView: MKMapView {
     // MARK: Labels
 
     /// Places the labels of the visible tiles again, after the map moved or was resized.
-    func updateLabels() { labelsView.update(on: self) }
+    func updateLabels() {
+        positionLabelsView()
+        labelsView.update(on: self)
+    }
+
+    /// Keeps the label layer where it belongs in the hierarchy and gives it the area of the map in the
+    /// coordinates of its superview.
+    private func positionLabelsView() {
+        // MapKit took its own views apart: back to the map view, where the layer at least shows
+        if labelsView.superview == nil { insertSubview(labelsView, at: 0) }
+        placeLabelsBelowAnnotations()
+        let area = labelsView.superview.map { convert(bounds, to: $0) } ?? bounds
+        if labelsView.frame != area { labelsView.frame = area }
+    }
+
+    /// Puts the label layer between the map tiles and MapKit's annotations. As a subview of the map view it
+    /// lies above everything MapKit draws: street and place names then ran across the cache markers and across
+    /// the open info bubble. MapKit keeps its annotation views in a container of the map's own size, so the
+    /// layer goes into the same superview, right below that container – above the tiles, below every marker,
+    /// and below the bubble, which belongs to an annotation view. Without that container (no annotation yet, or
+    /// a MapKit that keeps them elsewhere) the layer stays where it is.
+    private func placeLabelsBelowAnnotations() {
+        guard let container = annotationContainer, let parent = container.superview,
+              container.transform == .identity,
+              let above = parent.subviews.firstIndex(of: container) else { return }
+        if labelsView.superview !== parent || (parent.subviews.firstIndex(of: labelsView) ?? .max) > above {
+            parent.insertSubview(labelsView, belowSubview: container)
+        }
+    }
+
+    /// MapKit's container of the annotation views. There is no API for it, so it is looked up by class name;
+    /// it comes into being with the first annotation.
+    private var annotationContainer: UIView? {
+        if let known = cachedAnnotationContainer, known.superview != nil { return known }
+        let found = Self.annotationContainer(in: self)
+        cachedAnnotationContainer = found
+        return found
+    }
+
+    private static func annotationContainer(in view: UIView, depth: Int = 3) -> UIView? {
+        for sub in view.subviews {
+            if NSStringFromClass(type(of: sub)).contains("AnnotationContainer") { return sub }
+            if depth > 0, let found = annotationContainer(in: sub, depth: depth - 1) { return found }
+        }
+        return nil
+    }
 
     /// Tiles have been rendered, so there may be new labels (called from the rendering threads).
     func labelsNeedUpdate() { labelsView.setNeedsUpdate() }
@@ -833,7 +880,6 @@ final class CacheMapView: MKMapView {
         scaleView.frame = CGRect(x: area.minX + margin, y: zoomButtons.frame.minY - 4,
                                  width: max(scale.width, scaleWidth), height: scale.height)
         edgeArrows.frame = bounds
-        labelsView.frame = bounds
         updateLabels()
         updateZoomButtons()
         // MapKit inserts its own views (annotations, callouts) later; keep the controls on top

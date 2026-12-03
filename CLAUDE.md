@@ -135,8 +135,9 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     bei gedrehter Karte nur in den Ecken hat und MapKit nie zeichnet (Trennachsensatz gegen das wirkliche
     Sichtviereck, Randstreifen von 32 pt). Die Zoomstufe meldet der Renderer
     (`MapLabelStore.setZoom`) – aus der Kamera geraten lag sie zwischen zwei Stufen daneben, dann fehlten alle
-    Labels. Die Ebene ist die erste Subview des `CacheMapView`, MapKit hängt seine Annotationen später darüber,
-    also liegen die Cache-Marker über den Labels. Bei gedrehter Karte bekommt jedes Label nur den Teil der
+    Labels. Die Ebene hängt unter MapKits `MKAnnotationContainerView` (`CacheMapView.placeLabelsBelowAnnotations`,
+    Suche über den Klassennamen, der Container hat die Größe der Karte) – als Subview der Karte selbst läge sie
+    über allem, was MapKit zeichnet, und die Namen liefen über Marker und Info-Blase. Bei gedrehter Karte bekommt jedes Label nur den Teil der
     Abbildung, der zu ihm passt: Namen von Orten, Bezirken und Punkten nur die Vergrößerung (sie bleiben
     waagerecht, ihr Kasten liegt in Bildschirmrichtung um den Ankerpunkt), Wegtexte und `lineSymbol` die ganze
     Drehung; ein Wegtext, der dabei kopfüber stünde, wird umgedreht neu gezeichnet (nur beim Überschreiten des
@@ -635,6 +636,20 @@ obenauf“ beim gewählten Cache auf „liegt über den anderen Caches“ gestel
 jetzt darüber. Keine neuen Screenshots nötig (die Reihenfolge sieht man nur, wenn sich Symbole decken, was in
 keinem Bild der Anleitung vorkommt), an der Website nichts zu ändern: Der Funktionskatalog listet keine Ebene
 und keine der Beschreibungen wird durch die Änderung falsch.
+
+Beschriftung unter die Marker und die Info-Blase (seit 3.12.2026, Fehlerbild vom iPhone): Straßen- und Ortsnamen
+standen über den Cache-Symbolen und quer über der geöffneten Info-Blase – die Reihenfolge vom 25.11.2026
+(Kacheln → Beschriftung → Marker) galt also gar nicht. Grund: `MapLabelsView` war eine Subview des `MKMapView`,
+und MapKit hält seine Annotationen samt Callout in einem `MKAnnotationContainerView` *innerhalb* seiner eigenen
+`_MKMapContentView` – alles, was man dem Kartenfenster hinzufügt, liegt darüber (am Hierarchie-Abzug im
+Simulator abgelesen, nicht geraten). Die Ebene hängt jetzt in derselben Superview wie dieser Container, direkt
+darunter: über den Kacheln, unter jedem Marker und unter der Blase, die zu einem Annotation-View gehört. Der
+Container hat die Größe der Karte, die Lage der Labels (Punkte im eigenen View, über drei von MapKit
+umgerechnete Punkte) ändert sich dadurch nicht. Gefunden wird er über den Klassennamen (es gibt keine API
+dafür); fehlt er – noch keine Annotation, oder ein MapKit, das sie anders verwaltet – bleibt die Ebene, wo sie
+war. Im Simulator geprüft (Blase bleibt frei von Namen, Marker verdecken jetzt Namen, Drehen um 90° und zurück,
+Zoomschritte, Blase an zwei verschiedenen Caches, Karte nach Norden). Nicht geprüft: echtes Gerät, iPad,
+VoiceOver, ein MapKit, das seine Annotationen künftig anderswo hält (dann bleibt es beim alten Bild).
 
 Logs und Bilder von geocaching.com holen (seit 3.12.2026, bewusst anders als Cachebox): Die offizielle
 Schnittstelle bleibt ohne Schlüssel (siehe oben), deshalb kommen Logs und Bilder von denselben Seiten, die
