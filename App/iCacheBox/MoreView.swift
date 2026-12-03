@@ -28,26 +28,32 @@ struct MoreView: View {
                 }
                 .cacheboxListRow(index: 1)
                 NavigationLink {
+                    PocketQueryView()
+                } label: {
+                    Label("Pocket Queries", systemImage: "tray.and.arrow.down")
+                }
+                .cacheboxListRow(index: 2)
+                NavigationLink {
                     MapDownloadView()
                 } label: {
                     Label("Karten und Themes", systemImage: "map")
                 }
-                .cacheboxListRow(index: 2)
-                row("Schnellzugriffe", "rectangle.grid.1x2", index: 3)
+                .cacheboxListRow(index: 3)
+                row("Schnellzugriffe", "rectangle.grid.1x2", index: 4)
                 NavigationLink {
                     SettingsView()
                 } label: {
                     Label("Einstellungen", systemImage: "gearshape")
                 }
-                .cacheboxListRow(index: 4)
+                .cacheboxListRow(index: 5)
                 CacheboxDivider().cacheboxListDivider()
-                row("Hilfe", "questionmark.circle", index: 5)
+                row("Hilfe", "questionmark.circle", index: 6)
                 Button {
                     withAnimation { onboardingCompleted = false }
                 } label: {
                     Label("Willkommensseite zeigen", systemImage: "hand.wave")
                 }
-                .cacheboxListRow(index: 6)
+                .cacheboxListRow(index: 7)
                 NavigationLink {
                     AboutView()
                 } label: {
@@ -58,7 +64,7 @@ struct MoreView: View {
                         Label("Über", systemImage: "info.circle")
                     }
                 }
-                .cacheboxListRow(index: 7)
+                .cacheboxListRow(index: 8)
             }
             .cacheboxPage()
             .navigationTitle("Mehr")
@@ -66,10 +72,12 @@ struct MoreView: View {
         .environment(\.colorScheme, .light)   // also the navigation bar and the pages behind the entries
     }
 
+    /// The name of whichever sign-in is there - the official API if it ever gets a key, otherwise the
+    /// sign-in on the website.
     private var accountStatus: String {
         switch state.account.status {
-        case .signedOut: "Nicht angemeldet"
         case .signedIn(let username, _): username
+        case .signedOut: state.web.username ?? "Nicht angemeldet"
         }
     }
 

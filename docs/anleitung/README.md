@@ -15,7 +15,7 @@ Unten sitzen wie in Cachebox fünf Knöpfe. Jeder gehört zu einem Bereich mit m
 | **Cache** (Dose) | Alles zum gewählten Cache: **Beschreibung**, **Wegpunkte**, **Logs**, **Spoiler**, dazu **Hinweis**, **Notizen** und **Im Browser öffnen**. |
 | **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
 | **Werkzeuge** (Schraubenschlüssel) | **Entwürfe** für Logs (noch im Aufbau), später Solver, Foto und Sprachnotiz. |
-| **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
+| **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
 
 Der gewählte Cache steht oben als Leiste über jeder Ansicht. Ziehst du sie herunter, erscheinen darüber die
 **Zusatzknöpfe** (mehr dazu im Abschnitt „Der gewählte Cache und die Zusatzknöpfe“).
@@ -87,6 +87,25 @@ Finals ihren Caches zu.
 **Erneut importieren:** Importierst du einen Cache, der schon in der Liste ist, aktualisiert iCacheBox ihn mit den
 neuen Daten (Beschreibung, Status, Logs). Erhalten bleiben deine Notiz, deine Favoriten-Markierung, korrigierte
 Koordinaten und die Markierung „gefunden“. Eine leere Beschreibung in der neuen Datei überschreibt die alte nicht.
+
+### Pocket Queries direkt von geocaching.com holen
+
+![Pocket Queries](bilder/pocket-queries.png)
+
+Hast du den Zugriff auf geocaching.com eingeschaltet und dich angemeldet (siehe „Dein geocaching.com-Konto“),
+musst du die ZIP-Datei nicht mehr selbst herunterladen und weiterreichen. **Sonstiges › Pocket Queries** zeigt
+die Pocket Queries deines Kontos, die geocaching.com schon erzeugt hat – dieselben, die auf der Webseite zum
+Herunterladen bereitliegen. Zu jeder stehen die Zahl der Caches, wann sie erzeugt wurde und wie lange sie noch
+bereitliegt (geocaching.com hält sie sieben Tage).
+
+Ein Tipp auf eine Zeile holt die ZIP-Datei und importiert sie gleich. Wohin, sagt **Importieren in** oben:
+
+- **Liste je Pocket Query** (Voreinstellung) legt für jede Query eine Liste mit ihrem Namen an. Lädst du
+  dieselbe Query später wieder, wird dieselbe Liste aktualisiert.
+- Oder du wählst die geöffnete oder eine andere Liste; dann landet alles dort.
+
+Denselben Weg gibt es im Importfenster unter **Pocket Queries von geocaching.com …**. Pocket Queries anlegen
+und erzeugen lassen kannst du weiter nur auf geocaching.com selbst, und nur als Premium-Mitglied.
 
 ## Listen verwalten
 
@@ -203,27 +222,39 @@ nächsten Import erhalten bleibt), Koordinaten kopieren, im Browser öffnen und 
 Hinweis und Notiz erreichst du über den Cache-Knopf auch von jeder anderen Ansicht aus (lange drücken, oder nach links
 wischen für die Notiz).
 
-### Logs und Bilder von geocaching.com laden
+### Dein geocaching.com-Konto
 
-![Einstellungen für geocaching.com](bilder/einstellungen-geocaching.png)
+![Geocaching-Konto](bilder/geocaching-konto.png)
 
-In der GPX-Datei stehen nur die Logs, die beim Export dabei waren – Bilder gar keine. Die neuesten Logs und
-ihre Bilder kann iCacheBox direkt von geocaching.com nachholen. Das musst du aber erst einschalten:
-**Sonstiges › Mehr › Einstellungen › geocaching.com › Logs und Bilder laden**.
+Unter **Sonstiges › Geocaching-Konto** richtest du die Verbindung zu geocaching.com ein. Sie ist die
+Voraussetzung für die Pocket Queries (siehe „Caches importieren“) und für die Logs und Bilder.
 
-Lies den Hinweis darunter, bevor du den Schalter umlegst. Geocaching HQ hat iCacheBox keinen Schlüssel für die
-offizielle Schnittstelle gegeben; die Logs und Bilder kommen deshalb von denselben Seiten, die die Webseite
-selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den Nutzungsbedingungen nicht gedeckt – im
-schlimmsten Fall sperrt Groundspeak dein Konto. Entscheiden sollst du das, nicht die App: Der Schalter ist aus,
-solange du ihn nicht umlegst, und von allein lädt iCacheBox nie etwas.
+Lies den Hinweis, bevor du den Schalter **Zugriff auf geocaching.com** umlegst. Geocaching HQ hat iCacheBox
+keinen Schlüssel für die offizielle Schnittstelle gegeben; Pocket Queries, Logs und Bilder kommen deshalb von
+denselben Seiten, die die Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den
+Nutzungsbedingungen nicht gedeckt – im schlimmsten Fall sperrt Groundspeak dein Konto. Entscheiden sollst du
+das, nicht die App: Der Schalter ist aus, solange du ihn nicht umlegst, und von allein lädt iCacheBox nie
+etwas. Derselbe Schalter steht auch in **Sonstiges › Einstellungen › geocaching.com**.
 
 Danach meldest du dich an. **Bei geocaching.com anmelden** öffnet die Anmeldeseite von geocaching.com in einem
 Fenster. Dein Passwort tippst du dort auf der Seite selbst ein; iCacheBox fragt nicht danach und speichert es
 auch nicht. Übernommen wird nur das Sitzungs-Cookie, und das liegt im Schlüsselbund des iPhones. **Abmelden**
 wirft es wieder weg.
 
-**Bilder gleich mitladen** holt die Bilder zusammen mit den Logs. Schaltest du es aus, kommt ein Bild erst auf
-das Gerät, wenn du es öffnest – praktisch, wenn du unterwegs sparsam mit dem Mobilfunk umgehen willst.
+Unter **Offizielle Schnittstelle** steht, warum es den API-Schlüssel nicht gibt. Der Anmeldeweg dafür ist
+fertig eingebaut; sollte Geocaching HQ einen Schlüssel vergeben, steht er dort zur Verfügung.
+
+### Logs und Bilder von geocaching.com laden
+
+![Einstellungen für geocaching.com](bilder/einstellungen-geocaching.png)
+
+In der GPX-Datei stehen nur die Logs, die beim Export dabei waren – Bilder gar keine. Die neuesten Logs und
+ihre Bilder kann iCacheBox direkt von geocaching.com nachholen, sobald der Zugriff eingeschaltet ist und du
+angemeldet bist (siehe oben).
+
+**Bilder gleich mitladen** in **Sonstiges › Einstellungen › geocaching.com** holt die Bilder zusammen mit den
+Logs. Schaltest du es aus, kommt ein Bild erst auf das Gerät, wenn du es öffnest – praktisch, wenn du unterwegs
+sparsam mit dem Mobilfunk umgehen willst.
 
 #### Logs aktualisieren
 
@@ -580,10 +611,16 @@ Karten sind von der iCloud-Sicherung ausgenommen, weil sie sich jederzeit wieder
 Ohne Freigabe des Standorts misst iCacheBox vom gewählten Cache aus. Die Freigabe änderst du in den
 iOS-Einstellungen unter **Datenschutz & Sicherheit › Ortungsdienste › iCacheBox**.
 
-**Warum ist „Logs und Bilder laden“ ausgeschaltet?**
+**Warum ist der Zugriff auf geocaching.com ausgeschaltet?**
 Weil iCacheBox dafür Seiten von geocaching.com benutzt, die nicht als Schnittstelle gedacht sind – die
 Nutzungsbedingungen decken das nicht ab, und im schlimmsten Fall sperrt Groundspeak dein Konto. Ob dir die
-Logs und Bilder das wert sind, sollst du selbst entscheiden; darum ist der Schalter aus, bis du ihn umlegst.
+Pocket Queries, Logs und Bilder das wert sind, sollst du selbst entscheiden; darum ist der Schalter aus, bis
+du ihn umlegst.
+
+**Kann iCacheBox meine Pocket Queries selbst holen?**
+Ja, sobald der Zugriff eingeschaltet ist und du angemeldet bist: **Sonstiges › Pocket Queries** zeigt die
+fertigen Queries deines Kontos, ein Tipp lädt und importiert eine davon. Anlegen und erzeugen lassen musst du
+sie weiter auf geocaching.com selbst (Premium-Mitgliedschaft).
 
 **Die Datei lässt sich nicht importieren.**
 iCacheBox braucht GPX-Dateien mit Geocaches (Groundspeak-Erweiterung). Reine Track- oder Routendateien enthalten

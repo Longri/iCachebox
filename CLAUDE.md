@@ -44,8 +44,13 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Sitzungs-Cookie `gspkauth` im Schlüsselbund, `GCWebError` mit deutschen Texten, 302/401 = abgelaufen,
     403 = gesperrt, 429 = Ratelimit, keine Wiederholung), `GCWebParser.swift` (ohne Netz und damit testbar:
     `serverparameters/params` → Nutzer, `userToken` der Cache-Seite, `seek/geocache.logbook` → Logs samt
-    `Images`, Listing-Bilder aus der Seite), `GCWebProvider.swift` (Actor: Cache-Seite, dann Logbuch,
-    dann Bilder laden), `CacheImageStore.swift` (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
+    `Images`, Listing-Bilder aus der Seite, numerische HTML-Entities in `plainText`), `GCWebProvider.swift`
+    (Actor: Cache-Seite, dann Logbuch, dann Bilder laden; dazu `pocketQueries()`/`downloadPocketQuery`),
+    `GCPocketQuery.swift` (`GCPocketQuery` = eine erzeugte Pocket Query, Parser für `pocket/default.aspx`
+    – Tabelle `uxOfflinePQTable`, Download `pocket/downloadpq.ashx?g=…&src=web` wie c:geo
+    `GCParser.searchPocketQueries`/`GCList.getDownloadUrl`; Spalten werden nicht wie dort über ihre Nummer,
+    sondern über ihre Form gesucht), `CacheImageStore.swift`
+    (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
     (`GeocachingEndToEndTests.swift`, `TinyHTTPServer` auf 127.0.0.1)
@@ -208,6 +213,10 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `GeocachingKeys.plist` im Bundle, sonst aus der Info.plist; Vorlage `GeocachingKeys-Beispiel.plist`, die
     echte Datei steht in `.gitignore`), `AccountView.swift` (Mehr › Geocaching-Konto, `SignInButton`);
     Rückleitung `icachebox://oauth` als `CFBundleURLTypes` in `iCacheBox-Info.plist`
+  - Pocket Queries: `PocketQueryView.swift` (Mehr › Pocket Queries und als Fenster aus `ImportView`;
+    `PocketQueryModel` holt die Liste und lädt eine Query, `AppState.lists.importFiles(…, removeAfterImport: true)`
+    importiert die ZIP; Ziel „Liste je Pocket Query“ = eine Liste mit dem Namen der Query, sonst eine
+    vorhandene Liste)
   - Logs und Bilder von der Webseite: `GeocachingWebAccount.swift` (Schalter `geocaching.web.enabled`,
     Name, „Bilder gleich mitladen“), `GeocachingWebSignInView.swift` (`WKWebView` ohne eigenen Speicher,
     nimmt nach der Anmeldung nur das Cookie), `CacheRefresh.swift` (`AppState.refreshSelectedCache`:
@@ -633,6 +642,31 @@ Cachebox ist ein `ButtonDialog` in der Bildschirmmitte, hier ein Sheet von unten
 (Glühbirne in den Details und „Hinweis“ im Knopf-Menü, Dekodieren und zurück, Ziehen auf den großen Stopp,
 Schließen, erneutes Öffnen kommt wieder verschlüsselt). Nicht geprüft: sehr langer Hinweis (Scrollen), echtes
 Gerät, iPad, VoiceOver, Querformat.
+
+Pocket Queries laden und Anmeldung im Konto (seit 3.12.2026, wie Cachebox `ImportDialog` „Pocket Query“, nur
+ohne API): Mehr › Pocket Queries (und im Importfenster „Pocket Queries von geocaching.com …“) zeigt die
+erzeugten Pocket Queries des Kontos; ein Tipp holt die ZIP und importiert sie gleich. Geladen wird über
+dieselbe Sitzung wie Logs und Bilder – die Liste steht auf `pocket/default.aspx` (Tabelle `uxOfflinePQTable`),
+die Datei kommt von `pocket/downloadpq.ashx?g=…&src=web` (Endpunkte aus c:geo `GCParser.searchPocketQueries`
+und `GCList.getDownloadUrl`, Commit `5c2242e`; kein Code übernommen). Ziel ist wahlweise „Liste je Pocket
+Query“ (eine Liste mit dem Namen der Query, ein zweites Laden aktualisiert sie) oder eine vorhandene Liste.
+Der Schalter heißt jetzt „Pocket Queries, Logs und Bilder“ und steht zusätzlich in Mehr › Geocaching-Konto:
+Die Seite zeigt oben die Anmeldung über die Webseite (an/aus, Anmelden/Abmelden, Name und Mitgliedschaft) und
+darunter nur noch einen Hinweis auf den fehlenden API-Schlüssel statt eines Knopfes, der nichts tut; ebenso
+fällt der tote „Mit Geocaching.com anmelden“-Knopf auf der Willkommensseite weg („Los geht's“ statt zweier
+Knöpfe). Abweichungen: Cachebox holt Pocket Queries über die offizielle API und kennt den Umweg über die
+Webseite nicht; Queries, die nie erzeugt wurden (`pqRepeater`), stehen nicht in der Liste, weil es dafür nichts
+zu laden gibt; die Vorschau einer Query auf der Karte (c:geo `searchByPocketQuery`) fehlt; kein Löschen und
+kein Anlegen von Queries. Dabei behoben: `GCWebParser.plainText` ließ numerische HTML-Entities stehen
+(`Harz &#8211; Runde`), jetzt werden `&#…;` und `&#x…;` aufgelöst – das betrifft auch die Titel der
+Listing-Bilder. Geprüft: 134 Tests im Paket, darunter elf neue (Tabelle lesen, zusätzliche Spalte, leere
+Tabelle, geänderte Seite stoppt mit `parserChanged`, Entities, Download-Adresse, Dateiname, Sortierung,
+Antwort ohne ZIP-Kennung wird abgelehnt), und im Simulator der ganze Weg gegen einen lokalen Testserver statt
+geocaching.com: einschalten, anmelden, Liste mit zwei Queries, Laden und Import („3 neue Caches, 3 Wegpunkte,
+2 Logs“), neue Liste „Harz – Runde“ ist danach geöffnet, Neustart hält die Anmeldung, Fenster aus dem Import,
+abgeschalteter Server zeigt „Keine Verbindung zu geocaching.com“. Nicht geprüft: echte Pocket Queries bei
+geocaching.com (dafür müsste ein Konto benutzt werden, siehe oben), sehr große Queries (1000 Caches, die ZIP
+liegt beim Laden ganz im Speicher), Basic-Konto ohne Queries, iPad, VoiceOver, echtes Gerät.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

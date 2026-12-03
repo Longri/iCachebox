@@ -14,6 +14,7 @@ struct ImportView: View {
     @State private var target = Target.current
     @State private var newName = ""
     @State private var showPicker = false
+    @State private var showPocketQueries = false
 
     enum Target: Hashable {
         case current, existing(String), new
@@ -53,6 +54,16 @@ struct ImportView: View {
             CacheboxListText("GPX-Dateien (GPX 1.0 und 1.1 mit Groundspeak-Erweiterung, z. B. von geocaching.com, GSAK "
                              + "oder c:geo) und Pocket-Query-ZIPs. Mehrere Dateien auf einmal sind möglich; "
                              + "Wegpunktdateien („-wpts.gpx“) werden ihren Caches zugeordnet.")
+            CacheboxDivider().cacheboxListDivider()
+            Button {
+                showPocketQueries = true
+            } label: {
+                Label("Pocket Queries von geocaching.com …", systemImage: "tray.and.arrow.down")
+            }
+            .cacheboxListRow(index: 0)
+            CacheboxListText("Holt die fertigen Pocket Queries deines Kontos, ohne Umweg über die Dateien. "
+                             + "Dafür muss der Zugriff auf geocaching.com eingeschaltet sein "
+                             + "(Mehr › Einstellungen).")
             CacheboxListText("Tipp", isHeader: true)
             Text("Eine GPX- oder ZIP-Datei lässt sich auch aus Dateien, Mail oder Safari mit "
                  + "„Teilen › iCacheBox“ öffnen. Sie landet dann in der geöffneten Liste.")
@@ -66,6 +77,9 @@ struct ImportView: View {
             if isSheet {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
             }
+        }
+        .sheet(isPresented: $showPocketQueries) {
+            NavigationStack { PocketQueryView(isSheet: true) }
         }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [Self.gpxType, .zip, .xml],
                       allowsMultipleSelection: true) { result in

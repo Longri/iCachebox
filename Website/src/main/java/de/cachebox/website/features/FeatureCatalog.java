@@ -93,7 +93,9 @@ public final class FeatureCatalog {
                     new Feature("loggen-05", "Entwürfe als Feldnotiz oder direkt als Log hochladen, Logbild hochladen", false),
                     new Feature("loggen-06", "Entwürfe als hochgeladen markieren und löschen", false))),
             new Section("dayGcLiveIcon.png", "Geocaching Live",
-                    "Caches über die offizielle Geocaching-API laden und aktuell halten. GCVote-Bewertungen stehen "
+                    "Caches über die offizielle Geocaching-API laden und aktuell halten. Für iOS gibt es keinen "
+                            + "API-Schlüssel; abgehakt ist deshalb, was iCachebox über die Seiten der Webseite "
+                            + "holt – nach Anmeldung und nur, wenn du es anstößt. GCVote-Bewertungen stehen "
                             + "nicht mehr auf der Liste: gcvote.com ist abgeschaltet, und der Nachfolger CacheVote "
                             + "ist eine Browser-Erweiterung für geocaching.com ohne Schnittstelle für Apps.", List.of(
                     new Feature("geocaching-live-01", "Geocaching-Konto verbinden und API-Zugriff autorisieren", false),
@@ -102,7 +104,7 @@ public final class FeatureCatalog {
                     new Feature("geocaching-live-04", "Suchradius, maximale Anzahl, Veröffentlichungsdatum und Importkategorie festlegen", false),
                     new Feature("geocaching-live-05", "Nur verfügbare Caches, eigene und gefundene ausschließen", false),
                     new Feature("geocaching-live-06", "Online nach Titel, Owner oder GC-Code suchen", false),
-                    new Feature("geocaching-live-07", "Pocket Queries von geocaching.com laden", false),
+                    new Feature("geocaching-live-07", "Pocket Queries von geocaching.com laden", true),
                     new Feature("geocaching-live-08", "Logs, Logs von Freunden und Logbilder nachladen", false),
                     new Feature("geocaching-live-09", "Beobachtungs-, Favoriten-, Ignorier- und Bookmark-Listen", false),
                     new Feature("geocaching-live-10", "Korrigierte Koordinaten und Notiz hochladen", false),

@@ -205,11 +205,24 @@ public enum GCWebParser {
     /// Link text without its tags and with the usual entities resolved.
     static func plainText(_ html: String) -> String {
         var text = html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        text = numericEntities(in: text)
         for (entity, character) in [("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
-                                    ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " ")] {
+                                    ("&apos;", "'"), ("&nbsp;", " ")] {
             text = text.replacingOccurrences(of: entity, with: character)
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// `&#8211;` and `&#x2013;` become the character they mean - the pocket query names are full of them.
+    static func numericEntities(in text: String) -> String {
+        guard text.contains("&#") else { return text }
+        var result = text
+        for match in allGroups("&#(x?)([0-9a-fA-F]{1,6});", in: text) where match.count == 2 {
+            let value = match[0].isEmpty ? UInt32(match[1]) : UInt32(match[1], radix: 16)
+            guard let value, let scalar = Unicode.Scalar(value) else { continue }
+            result = result.replacingOccurrences(of: "&#\(match[0])\(match[1]);", with: String(Character(scalar)))
+        }
+        return result
     }
 
     // MARK: - Regular expressions

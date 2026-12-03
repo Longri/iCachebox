@@ -1,30 +1,113 @@
 import CacheboxCore
 import SwiftUI
 
-/// Mehr › Geocaching-Konto: sign-in state and sign-in/sign-out, in the Cachebox day skin.
+/// Mehr › Geocaching-Konto: the sign-in at geocaching.com, in the Cachebox day skin.
+///
+/// Two ways in, and only one of them works today:
+/// * the website itself - the user signs in on geocaching.com's own page, iCacheBox keeps the session
+///   cookie and uses it for pocket queries, logs and images;
+/// * the official API, which needs a key from Geocaching HQ. There is none for iOS, so that part only says
+///   so instead of offering a dead button.
 struct AccountView: View {
     @Environment(AppState.self) private var state
 
+    private var web: GeocachingWebAccount { state.web }
+
     var body: some View {
+        @Bindable var web = state.web
         List {
-            switch state.account.status {
-            case .signedOut:
-                Label("Nicht angemeldet", systemImage: "person.crop.circle.badge.questionmark")
-                    .cacheboxListRow(index: 0)
-                CacheboxListText("Mit einem Geocaching.com-Konto holst du Caches aufs Gerät und lädst Feldnotizen hoch.")
-                SignInButton()
-                    .cacheboxListRow(index: 0)
-                if !state.account.isConfigured {
-                    CacheboxListText("Für iOS gibt es noch keinen API-Schlüssel von Geocaching HQ. "
-                        + "Die Anmeldung ist fertig eingebaut und wartet nur auf den Schlüssel.")
-                }
-            case .signedIn(let username, let premium):
-                signedIn(username: username, premium: premium)
+            CacheboxListText("Anmeldung über die Webseite", isHeader: true)
+            Toggle(isOn: $web.isEnabled) {
+                Label("Zugriff auf geocaching.com", systemImage: "globe")
             }
+            .cacheboxListRow(index: 0)
+            CacheboxListText("Damit holt iCacheBox deine Pocket Queries, Logs und Bilder von denselben "
+                             + "Seiten, die die Webseite selbst benutzt. Das ist keine dokumentierte "
+                             + "Schnittstelle und von den Nutzungsbedingungen nicht gedeckt – im "
+                             + "schlimmsten Fall sperrt Groundspeak das Konto. Nichts läuft von allein: "
+                             + "geladen wird nur, wenn du es im Menü oder in der Liste der Pocket Queries "
+                             + "anstößt.")
+            if web.isEnabled {
+                webAccount
+            }
+            CacheboxDivider().cacheboxListDivider()
+            apiSection
         }
         .cacheboxPage()
         .navigationTitle("Geocaching-Konto")
+        .sheet(isPresented: $web.showsSignIn) {
+            GeocachingWebSignInView(url: web.session.signInURL) { cookie in
+                Task { await state.web.finishSignIn(cookie: cookie) }
+            }
+        }
         .refreshable { await state.account.refreshUser() }
+    }
+
+    // MARK: - The website
+
+    @ViewBuilder
+    private var webAccount: some View {
+        if web.isWorking {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Anmeldung wird geprüft …")
+            }
+            .cacheboxListRow(index: 1)
+        } else if let name = web.username {
+            LabeledContent("Angemeldet als", value: name)
+                .cacheboxListRow(index: 1)
+            if case .signedIn(_, let premium) = web.status {
+                LabeledContent("Mitgliedschaft", value: premium ? "Premium" : "Basic")
+                    .cacheboxListRow(index: 2)
+                if !premium {
+                    CacheboxListText("Pocket Queries gibt es nur für Premium-Mitglieder.")
+                }
+            }
+            Button(role: .destructive) {
+                web.signOut()
+            } label: {
+                Label("Abmelden", systemImage: "person.crop.circle.badge.minus")
+            }
+            .cacheboxListRow(index: 3)
+            CacheboxListText("Abmelden löscht die Sitzung nur auf diesem Gerät.")
+        } else {
+            Button {
+                web.showsSignIn = true
+            } label: {
+                Label("Bei geocaching.com anmelden", systemImage: "person.crop.circle.badge.plus")
+            }
+            .cacheboxListRow(index: 1)
+            CacheboxListText("Du meldest dich auf der Seite von geocaching.com selbst an. iCacheBox fragt "
+                             + "kein Passwort und sieht keines – es übernimmt nur die Sitzung und legt sie "
+                             + "in den Schlüsselbund.")
+        }
+        if let error = web.lastError {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .cacheboxListRow(index: 4)
+        }
+    }
+
+    // MARK: - The official API
+
+    @ViewBuilder
+    private var apiSection: some View {
+        CacheboxListText("Offizielle Schnittstelle", isHeader: true)
+        switch state.account.status {
+        case .signedOut:
+            if state.account.isConfigured {
+                SignInButton()
+                    .cacheboxListRow(index: 0)
+            } else {
+                Label("Kein API-Schlüssel", systemImage: "key.slash")
+                    .cacheboxListRow(index: 0)
+                CacheboxListText("Geocaching HQ hat für iOS keinen Schlüssel vergeben, die offizielle "
+                                 + "Schnittstelle bleibt deshalb zu. Der ganze Anmeldeweg ist eingebaut "
+                                 + "und wartet nur auf den Schlüssel. Bis dahin läuft alles über die "
+                                 + "Webseite.")
+            }
+        case .signedIn(let username, let premium):
+            signedIn(username: username, premium: premium)
+        }
     }
 
     @ViewBuilder
@@ -50,9 +133,8 @@ struct AccountView: View {
             CacheboxListText("Testzugang (Staging): die App sieht nur Testdaten von Geocaching HQ, "
                 + "nicht die echten Caches.")
         }
-        CacheboxDivider().cacheboxListDivider()
         Button("Abmelden", role: .destructive) { Task { await state.account.signOut() } }
-            .cacheboxListRow(index: 0)
+            .cacheboxListRow(index: 6)
         CacheboxListText("Abmelden löscht den Zugang nur auf diesem Gerät. Den Zugriff ganz entziehen kannst "
             + "du in deinem Profil auf geocaching.com.")
     }

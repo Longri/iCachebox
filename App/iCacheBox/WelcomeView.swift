@@ -6,6 +6,7 @@ import SwiftUI
 struct WelcomeView: View {
     var onFinish: () -> Void
 
+    @Environment(AppState.self) private var state
     @ScaledMetric(relativeTo: .largeTitle) private var scaledLogoSize: CGFloat = 72
     /// Decorative, so it stops growing at large text sizes.
     private var logoSize: CGFloat { min(scaledLogoSize, 96) }
@@ -64,15 +65,26 @@ struct WelcomeView: View {
 
     private var actions: some View {
         VStack(spacing: 12) {
-            SignInButton(expands: true, onSuccess: onFinish)
+            // Without a key from Geocaching HQ the official sign-in only has a refusal to offer; then the
+            // page leads straight into the app and points at Mehr › Geocaching-Konto instead.
+            if state.account.isConfigured {
+                SignInButton(expands: true, onSuccess: onFinish)
+                    .buttonStyle(.borderedProminent)
+                // Plain text button: tinted text on a tinted fill misses 4.5:1 in dark mode.
+                Button(action: onFinish) {
+                    Text("Ohne Konto starten")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+            } else {
+                Button(action: onFinish) {
+                    Text("Los geht's")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                 .buttonStyle(.borderedProminent)
-            // Plain text button: tinted text on a tinted fill misses 4.5:1 in dark mode.
-            Button(action: onFinish) {
-                Text("Ohne Konto starten")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
             Text("Ohne Konto nutzt du Offline-Karten und importierte Caches. Anmelden kannst du dich jederzeit unter Mehr › Geocaching-Konto.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

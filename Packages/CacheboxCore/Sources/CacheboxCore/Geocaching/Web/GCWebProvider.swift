@@ -63,3 +63,42 @@ public actor GCWebProvider {
         return try store.save(data, for: image)
     }
 }
+
+// MARK: - Pocket queries
+
+extension GCWebProvider {
+    /// The generated pocket queries of the signed-in user, newest first.
+    ///
+    /// One request. A basic member has none - that is an empty list, not an error.
+    public func pocketQueries() async throws -> [GCPocketQuery] {
+        let addresses = session.addresses
+        let page = try await session.text(for: GCWebParser.pocketQueryListURL(web: addresses.web))
+        let format = await session.dateFormat()
+        let queries = try GCWebParser.pocketQueries(in: page, dateFormat: format)
+        return queries.sorted { left, right in
+            switch (left.generatedAt, right.generatedAt) {
+            case (let a?, let b?) where a != b: a > b
+            case (nil, _?): false
+            case (_?, nil): true
+            default: left.name.localizedCaseInsensitiveCompare(right.name) == .orderedAscending
+            }
+        }
+    }
+
+    /// Downloads one pocket query into `directory` and answers with the file it wrote.
+    ///
+    /// The answer has to be a ZIP; geocaching.com sends its sign-in page or an HTML error with status 200
+    /// when something is wrong, and that must not end up in the import as a cache file.
+    public func downloadPocketQuery(_ query: GCPocketQuery, into directory: URL) async throws -> URL {
+        let data = try await session.data(for: GCWebParser.pocketQueryDownloadURL(guid: query.guid,
+                                                                                  web: session.addresses.web))
+        guard data.starts(with: [0x50, 0x4B]) else {        // "PK"
+            throw GCWebError.parserChanged("die Antwort ist keine ZIP-Datei")
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: query.fileName)
+        try? FileManager.default.removeItem(at: file)
+        try data.write(to: file, options: .atomic)
+        return file
+    }
+}
