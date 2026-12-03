@@ -20,17 +20,21 @@ public actor GCWebProvider {
         public var spoilers: [CacheImage]
         /// How many images the cache's gallery holds in all, if the page said so. Only for showing.
         public var galleryCount: Int?
+        /// Description, hint and waypoints off the same page - what a cache from the search is missing.
+        public var listing: GCWebParser.Listing
 
         public init(logs: [CacheLog] = [], logImages: [CacheImage] = [], spoilers: [CacheImage] = [],
-                    galleryCount: Int? = nil) {
+                    galleryCount: Int? = nil, listing: GCWebParser.Listing = .init()) {
             self.logs = logs
             self.logImages = logImages
             self.spoilers = spoilers
             self.galleryCount = galleryCount
+            self.listing = listing
         }
     }
 
-    /// Reads the cache page for the token and the listing images, then the logbook.
+    /// Reads the cache page for the token, the listing (description, hint, waypoints) and the listing
+    /// images, then the logbook.
     ///
     /// Two requests per cache, no more. Nothing is repeated on 401, 403 or 429 - the caller is told and
     /// decides (connector document, section 6).
@@ -52,7 +56,8 @@ public actor GCWebProvider {
                            ? GCWebParser.spoilerImages(in: page, cacheCode: cacheCode,
                                                        imageHost: GCWebParser.imageHostPattern(for: addresses.imageCDN))
                            : [],
-                       galleryCount: GCWebParser.gallery(in: page)?.count)
+                       galleryCount: GCWebParser.gallery(in: page)?.count,
+                       listing: GCWebParser.listing(in: page, cacheCode: cacheCode))
     }
 
     /// Downloads one image into the store and answers with its file name.

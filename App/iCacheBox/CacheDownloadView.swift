@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Deviations from Cachebox: the place search uses `MKLocalSearch` instead of Nominatim; the date is picked
 /// instead of typed; what comes back has no listing text, hint, waypoints or logs (the search does not carry
-/// them) - "Logs aktualisieren" fetches those for a single cache as before.
+/// them) - "Cache aktualisieren" fetches those for a single cache.
 struct CacheDownloadView: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
@@ -546,7 +546,7 @@ final class CacheDownloadModel {
         } else if outcome.reachedRadius {
             parts.append("Weiter als \(radius) km draußen wurde nicht geladen")
         }
-        parts.append("Beschreibung, Hinweis und Wegpunkte holt „Logs aktualisieren“ beim einzelnen Cache.")
+        parts.append("Beschreibung, Hinweis und Wegpunkte holt „Cache aktualisieren“ beim einzelnen Cache.")
         return parts.joined(separator: ". ")
     }
 }

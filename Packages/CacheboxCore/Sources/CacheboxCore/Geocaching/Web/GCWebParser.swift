@@ -56,9 +56,8 @@ public enum GCWebParser {
     ///
     /// Without `decrypt=y`, which c:geo appends: that parameter sends a signed-in visitor in a circle -
     /// the page renders, answers 302 to its own address and expects the preference to stick (the real
-    /// session on the device went round five times and gave up). It is of no use here anyway, because the
-    /// hint comes from the GPX file and iCacheBox decodes it itself (`ROT13.swift`); of this page only the
-    /// `userToken`, the listing images and the gallery count are read.
+    /// session on the device went round five times and gave up). It is of no use here anyway: the hint comes
+    /// off the page encoded and `GCWebParser.hint` decodes it itself (`rot13KeepingBracketed`).
     public static func cachePageURL(code: String, web: URL) -> URL {
         web.appending(path: "/geocache/\(code)")
     }

@@ -229,7 +229,12 @@ final class AppState {
             mapFocus = MapFocus(coordinate: cache.target, isExplicit: view == .map && !onMap)
         }
         // another cache drops its predecessor's waypoint (Cachebox `setSelectedCache` → `setSelectedWaypoint(null)`)
-        if cache.code != selectedCache?.code { selectedWaypoint = nil }
+        if cache.code != selectedCache?.code {
+            selectedWaypoint = nil
+            // the banner of the last refresh belongs to the cache before, not to this one
+            cacheRefresh.message = nil
+            cacheRefresh.errorMessage = nil
+        }
         // choosing a cache takes the target off the parking place (Cachebox replaces the selected pseudo cache)
         targetsParking = false
         selectedCache = cache

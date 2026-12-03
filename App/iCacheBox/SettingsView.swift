@@ -53,7 +53,7 @@ struct SettingsView: View {
                              + "die die Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und "
                              + "von den Nutzungsbedingungen nicht gedeckt – im schlimmsten Fall sperrt "
                              + "Groundspeak das Konto. Nichts davon läuft von allein: geladen wird nur, wenn "
-                             + "du im Menü eines Caches „Logs aktualisieren“ wählst oder unter "
+                             + "du im Menü eines Caches „Cache aktualisieren“ wählst oder unter "
                              + "Mehr › Pocket Queries eine Query antippst.")
             if web.isEnabled {
                 webAccountRow(web)

@@ -211,6 +211,7 @@ struct CacheDetailView: View {
                 }
                 status(cache)
                 facts(cache, details)
+                if descriptionHTML(cache).isEmpty { missingListing }
                 if !cache.note.isEmpty {
                     GroupBox("Meine Notiz") {
                         Text(cache.note).frame(maxWidth: .infinity, alignment: .leading)
@@ -227,6 +228,36 @@ struct CacheDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .padding(.bottom)
+        }
+    }
+
+    /// A cache that came out of the cache search has no listing yet - the search answers with the overview
+    /// only (`CacheDownloadView`). Rather than an empty page the view says what is missing and offers to
+    /// fetch it; nothing is fetched without being asked (connector document, section 6).
+    @ViewBuilder
+    private var missingListing: some View {
+        let canFetch = state.web.isEnabled && state.web.isSignedIn
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Beschreibung fehlt noch", systemImage: "doc.text.magnifyingglass")
+                    .font(.headline)
+                Text(canFetch
+                     ? "Zu diesem Cache stehen Beschreibung, Hinweis und Wegpunkte noch nicht in der Liste. "
+                       + "iCacheBox kann sie zusammen mit den Logs von geocaching.com holen."
+                     : "Zu diesem Cache stehen Beschreibung, Hinweis und Wegpunkte noch nicht in der Liste. "
+                       + "Zum Nachladen muss der Zugriff auf geocaching.com eingeschaltet und angemeldet sein "
+                       + "(Mehr › Einstellungen).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if canFetch {
+                    Button("Jetzt nachladen", systemImage: "arrow.down.circle") {
+                        state.refreshSelectedCache()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!state.canRefreshSelectedCache)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -483,7 +514,7 @@ struct CacheDetailView: View {
                 Label("Keine Spoilerbilder", systemImage: "photo")
             } description: {
                 Text(state.web.isEnabled
-                     ? "Hole die Bilder über „Logs aktualisieren“ im Menü des Caches."
+                     ? "Hole die Bilder über „Cache aktualisieren“ im Menü des Caches."
                      : "Bilder kommen von geocaching.com. Schalte den Zugriff in Mehr › Einstellungen ein.")
             }
         } else {

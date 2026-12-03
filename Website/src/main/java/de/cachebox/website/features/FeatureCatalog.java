@@ -99,13 +99,13 @@ public final class FeatureCatalog {
                             + "nicht mehr auf der Liste: gcvote.com ist abgeschaltet, und der Nachfolger CacheVote "
                             + "ist eine Browser-Erweiterung für geocaching.com ohne Schnittstelle für Apps.", List.of(
                     new Feature("geocaching-live-01", "Geocaching-Konto verbinden und API-Zugriff autorisieren", false),
-                    new Feature("geocaching-live-02", "Cache-Status prüfen und Cache-Daten aktualisieren", false),
+                    new Feature("geocaching-live-02", "Beschreibung, Hinweis, Wegpunkte, Logs und Bilder eines Caches nachladen", true),
                     new Feature("geocaching-live-03", "Caches um GPS-Position, Kartenmitte, einen gesuchten Ort oder eingetippte Koordinaten importieren", true),
                     new Feature("geocaching-live-04", "Suchradius, maximale Anzahl, Titel, Owner, Veröffentlichungsdatum und Zielliste festlegen", true),
                     new Feature("geocaching-live-05", "Nur verfügbare Caches, eigene und gefundene ausschließen (die letzten beiden nur mit Premium-Konto)", true),
                     new Feature("geocaching-live-06", "Online nach Titel, Owner oder GC-Code suchen", false),
                     new Feature("geocaching-live-07", "Pocket Queries von geocaching.com laden", true),
-                    new Feature("geocaching-live-08", "Logs, Logs von Freunden und Logbilder nachladen", false),
+                    new Feature("geocaching-live-08", "Logs von Freunden hervorheben, Cache-Status online prüfen", false),
                     new Feature("geocaching-live-09", "Beobachtungs-, Favoriten-, Ignorier- und Bookmark-Listen", false),
                     new Feature("geocaching-live-10", "Korrigierte Koordinaten und Notiz hochladen", false),
                     new Feature("geocaching-live-11", "Owner per E-Mail oder Nachricht kontaktieren", false),

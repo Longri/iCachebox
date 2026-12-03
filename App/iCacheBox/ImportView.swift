@@ -74,7 +74,7 @@ struct ImportView: View {
             .cacheboxListRow(index: 0)
             CacheboxListText("Sucht Caches um einen Punkt herum (Cachebox: „Import über Position“) und legt sie "
                              + "in einer Liste ab. Beschreibung, Hinweis, Wegpunkte und Logs sind dabei nicht "
-                             + "dabei – die holt „Logs aktualisieren“ beim einzelnen Cache.")
+                             + "dabei – die holt „Cache aktualisieren“ beim einzelnen Cache.")
             CacheboxListText("Tipp", isHeader: true)
             Text("Eine GPX- oder ZIP-Datei lässt sich auch aus Dateien, Mail oder Safari mit "
                  + "„Teilen › iCacheBox“ öffnen. Sie landet dann in der geöffneten Liste.")

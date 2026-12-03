@@ -145,8 +145,9 @@ korrigierten Koordinaten bleiben wie beim GPX-Import erhalten. Premium-Caches, d
 Koordinaten schickt, werden gezählt und übersprungen.
 
 Was so geladen wird, ist eine Übersicht: Name, Typ, Größe, D/T, Owner, Favoritenpunkte und Position.
-**Beschreibung, Hinweis, Wegpunkte und Logs sind nicht dabei** – die holt **Logs aktualisieren** beim
-einzelnen Cache (siehe „Logs und Bilder von geocaching.com laden“).
+**Beschreibung, Hinweis, Wegpunkte und Logs sind nicht dabei** – die holt **Cache aktualisieren** beim
+einzelnen Cache. Du musst dir das nicht merken: Öffnest du die Beschreibung eines solchen Caches, sagt
+iCacheBox es dir dort und bietet einen Knopf an (siehe „Fehlende Beschreibung nachladen“).
 
 ## Listen verwalten
 
@@ -251,9 +252,9 @@ Menü des Knopfs oder per Wischen (nach rechts Wegpunkte, nach unten Logs):
 - **Wegpunkte:** Der Cache selbst und alle zusätzlichen Wegpunkte mit Typ, Koordinaten, Beschreibung, Hinweis und
   Entfernung. Wegpunkte mit verborgenen Koordinaten sind als solche markiert und ausgegraut. Ein Tipp auf eine Zeile
   macht sie zum **Ziel** (siehe unten); eigene Wegpunkte legst du hier an.
-- **Logs:** Die Logs aus der GPX-Datei, die neuesten zuerst. Mit **Logs aktualisieren** holst du die neuesten
+- **Logs:** Die Logs aus der GPX-Datei, die neuesten zuerst. Mit **Cache aktualisieren** holst du die neuesten
   Logs samt Bildern direkt von geocaching.com (siehe unten).
-- **Spoiler:** Die Bilder, die der Owner ins Listing gestellt hat. Sie kommen mit demselben **Logs aktualisieren**.
+- **Spoiler:** Die Bilder, die der Owner ins Listing gestellt hat. Sie kommen mit demselben **Cache aktualisieren**.
 
 Die Glühbirne oben rechts zeigt den **Hinweis**. Er steht wie in Cachebox zunächst verschlüsselt da (ROT13, jeder
 Buchstabe um 13 Stellen verschoben), damit du beim Blick aufs Display nicht versehentlich die Lösung liest;
@@ -297,14 +298,30 @@ angemeldet bist (siehe oben).
 Logs. Schaltest du es aus, kommt ein Bild erst auf das Gerät, wenn du es öffnest – praktisch, wenn du unterwegs
 sparsam mit dem Mobilfunk umgehen willst.
 
-#### Logs aktualisieren
+#### Cache aktualisieren
 
 ![Logs mit Bildern](bilder/logs-bilder.png)
 
-Im Menü des Cache-Knopfs und unter **⋯** steht jetzt **Logs aktualisieren**. Ein Tipp darauf holt die
-35 neuesten Logs des gewählten Caches und die Bilder dazu; eine Zeile oben meldet, was dabei herauskam, etwa
-„5 Logs geladen, 5 neu, 5 Bilder, 5 heruntergeladen“. Nichts davon passiert im Hintergrund – jeder Cache, den
-du aktualisieren willst, braucht diesen einen Tipp.
+Im Menü des Cache-Knopfs und unter **⋯** steht jetzt **Cache aktualisieren**. Ein Tipp darauf holt die
+35 neuesten Logs des gewählten Caches, die Bilder dazu und – falls sie noch fehlen – Beschreibung, Hinweis
+und Wegpunkte; eine Zeile oben meldet, was dabei herauskam, etwa „5 Logs geladen, 5 neu, dazu Beschreibung,
+Hinweis und 3 Wegpunkte, 5 Bilder, 5 heruntergeladen“. Nichts davon passiert im Hintergrund – jeder Cache,
+den du aktualisieren willst, braucht diesen einen Tipp.
+
+Deine eigenen Sachen bleiben dabei unangetastet: selbst angelegte Wegpunkte, Notiz, Favorit, Fund-Markierung
+und korrigierte Koordinaten. Und was die Seite nicht hergibt, überschreibt auch nichts – eine Beschreibung
+aus der GPX-Datei bleibt stehen, wenn geocaching.com gerade keine liefert.
+
+#### Fehlende Beschreibung nachladen
+
+![Beschreibung fehlt noch](bilder/beschreibung-fehlt.png)
+
+Caches, die du über **Caches herunterladen** geholt hast, haben nur die Übersicht – keine Beschreibung,
+keinen Hinweis, keine Wegpunkte. Öffnest du bei so einem Cache den Reiter **Beschr.**, steht dort statt der
+Beschreibung der Hinweis **Beschreibung fehlt noch** und darunter der Knopf **Jetzt nachladen**. Ein Tipp
+darauf macht genau dasselbe wie **Cache aktualisieren**: Beschreibung, Hinweis, Wegpunkte und die neuesten
+Logs kommen auf einmal, und der Kasten verschwindet. Bist du nicht angemeldet oder ist der Schalter aus,
+sagt der Kasten das und der Knopf bleibt grau.
 
 Die Logs zeigen danach auch, wie viele Funde die Loggerin hat und ob sie einen Favoritenpunkt vergeben hat
 (gelber Stern). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der
@@ -686,9 +703,10 @@ keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an d
 ## Noch nicht enthalten
 
 Im Vergleich zu Cachebox für Android fehlen noch: die Geocaching-API selbst (Caches um einen Punkt herum,
-Pocket Queries sowie Logs und Bilder einzelner Caches holt iCacheBox stattdessen über die Webseite – siehe
-„Caches um einen Punkt herunterladen“ und „Logs und Bilder von geocaching.com laden“; eine ganze Liste auf
-einmal aktualisieren geht damit noch nicht), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
+Pocket Queries sowie Beschreibung, Hinweis, Wegpunkte, Logs und Bilder einzelner Caches holt iCacheBox
+stattdessen über die Webseite – siehe „Caches um einen Punkt herunterladen“ und „Logs und Bilder von
+geocaching.com laden“; eine ganze Liste auf einmal aktualisieren geht damit noch nicht, und ob ein Cache
+inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
 Tracks, Trackables, Foto, Video und Sprachnotiz, Schnell-Entwurf und automatisches Sortieren sowie eine
 eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im

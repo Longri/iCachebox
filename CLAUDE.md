@@ -32,7 +32,9 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Fokus-Sprung `setNextFocus`/`focusStartLon`), `UTM.swift` (eigene Krüger-Reihe, Zonen/Bänder wie Cachebox
     `UTMConvert`), `CoordinateParser.swift` (`Coordinate(parsing:)` für Einfügen, wie `Coordinate.parseCoordinate`),
     `HeadingDamper.swift` (glättet Kompass-/Kursrichtungen für die ausgerichtete Karte; nicht in Cachebox),
-    `ROT13.swift` (`rot13`/`String.rot13` wie Cachebox `UnitFormatter.Rot13`, für den Hinweis-Dialog),
+    `ROT13.swift` (`rot13`/`String.rot13` wie Cachebox `UnitFormatter.Rot13`, für den Hinweis-Dialog;
+    dazu `rot13KeepingBracketed` für die Hinweise der Webseite, die Text in eckigen Klammern unverschlüsselt
+    lässt – das kennt Cachebox nicht),
     `HTMLText.swift` (liest das HTML der Logtexte ohne WebView: `HTMLText.blocks` gibt Blöcke – Absatz,
     Überschrift, Listenpunkt, Zitat, `<pre>`, Linie – aus `HTMLRun`s mit `HTMLStyle` (fett, kursiv,
     unterstrichen, durchgestrichen, Monospace, Größe, Farbe, Hintergrund, Link); `HTMLColor` kennt
@@ -64,7 +66,11 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     allen Parametern der Webseite, `PlacedComparison` = Cachebox' Knopf `X/<=/=/>=`; dazu in `GCWebParser`
     `tokenURL`/`token` für `account/oauth/token` und `searchURL`/`searchPage` für
     `api/proxy/web/search/v2`, und `GCWebProvider.search` mit Seitenlauf, Radius-Abbruch und
-    `SearchOutcome`; Endpunkte und Parameter aus c:geo `GCWebAPI.WebApiSearch`), `CacheImageStore.swift`
+    `SearchOutcome`; Endpunkte und Parameter aus c:geo `GCWebAPI.WebApiSearch`), `GCWebListing.swift`
+    (`GCWebParser.Listing` = Kurz-/Langbeschreibung, Hinweis und Wegpunkte derselben Cache-Seite, die
+    `fetch` ohnehin holt – also ohne zusätzliche Anfrage; `element(id:)` zählt die Verschachtelung, statt
+    wie c:geo bis zum nächsten `</span>` zu lesen, die Wegpunkttabelle wird über die Form der Zellen
+    gelesen, `waypointType` nimmt den `alt`-Text, sonst den Dateinamen des Symbols), `CacheImageStore.swift`
     (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
@@ -240,7 +246,8 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
   - Logs und Bilder von der Webseite: `GeocachingWebAccount.swift` (Schalter `geocaching.web.enabled`,
     Name, „Bilder gleich mitladen“), `GeocachingWebSignInView.swift` (`WKWebView` ohne eigenen Speicher,
     nimmt nach der Anmeldung nur das Cookie), `CacheRefresh.swift` (`AppState.refreshSelectedCache`:
-    schreiben im Hintergrund, dann die Bilder nacheinander laden; Banner über der Ansicht),
+    schreiben im Hintergrund, dann die Bilder nacheinander laden; Banner über der Ansicht; `write(_ listing:)`
+    schreibt Beschreibung, Hinweis und Wegpunkte und sagt, was davon neu war),
     `CacheImages.swift` (`CacheImageCache` = NSCache + ImageIO-Vorschauen, `CacheImageThumbnail`,
     `CacheImageGallery` mit `ZoomScrollView` für Pinch und Doppeltipp)
   - Kartendownload: `MapCatalog.swift` (Freizeitkarte-Repository-XML), `MapLibrary.swift` (Hintergrund-`URLSession`,
@@ -830,6 +837,39 @@ geocaching.com: Vom GPS („43 Caches geladen, 43 neu, 4 nur für Premium-Mitgli
 Suche bei geocaching.com (dafür müsste das Konto des Nutzers laufen), der Owner-Filter und die Datumswahl nur
 in den Tests, nicht im Simulator, sehr große Ergebnisse (1000 Caches), Basic-Konto, iPad, VoiceOver, echtes
 Gerät.
+
+Beschreibung, Hinweis und Wegpunkte nachladen (seit 3.12.2026, nicht in Cachebox – Wunsch des Nutzers nach
+dem Positions-Import): Ein Cache aus der Suche hat nur die Übersicht – keine Beschreibung, keinen Hinweis,
+keine Wegpunkte, denn `api/proxy/web/search/v2` gibt sie nicht heraus. Jetzt sagt die Beschreibungs-Ansicht
+das selbst: Ist keine da, steht dort der Kasten „Beschreibung fehlt noch“ samt Knopf „Jetzt nachladen“, der
+dieselbe Aktualisierung startet, die bisher nur die Logs holte. Geholt wird nichts von allein, der Nutzer
+tippt. Gelesen wird die Cache-Seite, die `GCWebProvider.fetch` für den `userToken` und die Listing-Bilder
+ohnehin lädt – die Aktualisierung kostet also **keine** zusätzliche Anfrage, es bleibt bei zwei je Cache
+(im Testlauf bestätigt: nur `/geocache/<Code>` und `/seek/geocache.logbook`). Weil die Aktualisierung jetzt
+mehr holt als Logs, heißt sie überall „Cache aktualisieren“ statt „Logs aktualisieren“, und die Meldung sagt
+es: „3 Logs geladen, 3 neu, dazu Beschreibung, Hinweis und 3 Wegpunkte“. Nichts wird kaputtgeschrieben:
+Ein leerer Teil der Seite ersetzt keinen vorhandenen, `Listing.isEmpty` hält eine geänderte Seite davon ab,
+ein gespeichertes Listing zu leeren, `CacheDatabase.upsert(_ waypoint:)` lässt eigene Wegpunkte in Ruhe, und
+ein zweiter Lauf meldet nur noch „3 Logs geladen“ (nichts Neues, keine doppelten Wegpunkte).
+Dabei behoben: Der Banner der letzten Aktualisierung blieb beim Wechsel auf einen anderen Cache stehen und
+meldete dessen Ergebnis für den neuen Cache; `AppState.select` wirft `cacheRefresh.message`/`errorMessage`
+jetzt weg, sobald ein anderer Cache gewählt wird.
+Abweichungen: Cachebox holt all das über die offizielle API und kennt den Kasten nicht (dort fehlt nie etwas,
+weil es keinen Import ohne Beschreibung gibt); die Beschreibung kommt als HTML in den WebView, die Wegpunkte
+ohne eigene Nummerierung; „Persönliche Notiz“ und Trackables bleiben außen vor. Der Hinweis kommt von der
+Seite ROT13-verschlüsselt, weil die Adresse bewusst **kein** `decrypt=y` trägt (das schickt eine angemeldete
+Sitzung im Kreis, siehe oben) – dekodiert wird er mit `rot13KeepingBracketed`, denn geocaching.com lässt Text
+in eckigen Klammern unverschlüsselt stehen; **nicht bewiesen** ist diese Regel an einer echten Cache-Seite,
+sie steht nur in den erfundenen Fixtures (am echten Dienst nachsehen hieße wieder, das Konto des Nutzers zu
+benutzen). Geprüft: 208 Tests in CacheboxCore, darunter 13 neue (beide Beschreibungen samt verschachtelter
+Tags, Hinweis dekodieren, Wegpunkte mit Typ/Koordinate/Notiz, Typ aus dem Symbol, Code aus dem Präfix, Seite
+ohne Listing, leeres Element, `<divx>` ist kein `<div>`, dazu ROT13 mit Klammern), und im Simulator gegen
+einen lokalen Testserver statt geocaching.com: Cache ohne Beschreibung zeigt den Kasten, „Jetzt nachladen“
+holt alles, die Beschreibung erscheint mit Fettdruck und Liste, die Glühbirne wird grün, der Hinweis-Dialog
+zeigt „Hagre qrz qevggra Fgrva …“ und dekodiert zu „Unter dem dritten Stein von links, hinter der [Bank].“,
+die Wegpunkte stehen mit Parkplatz-Notiz und Finale ohne Koordinaten in der Liste, ein zweiter Lauf ändert
+nichts. Nicht geprüft: eine echte Cache-Seite (kein Konto benutzt), Premium-Caches, sehr lange Listings,
+Wegpunkttabellen mit anderem Aufbau, iPad, VoiceOver, echtes Gerät.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

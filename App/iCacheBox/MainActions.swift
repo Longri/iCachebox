@@ -186,11 +186,11 @@ extension AppState {
                 [weak self] in self?.details.confirmDelete = true
             },
         ]
-        // Logs and images from geocaching.com. The entry is only there once the user has switched the web
-        // provider on in the settings - no second gate by "Funktionsumfang" on top of that decision.
+        // Listing, logs and images from geocaching.com. The entry is only there once the user has switched
+        // the web provider on in the settings - no second gate by "Funktionsumfang" on top of that decision.
         if web.isEnabled, let index = entries.firstIndex(where: { $0.id == "divider-api" }) {
             entries.insert(
-                MenuEntry(cacheRefresh.isRunning(cache.code) ? "Wird aktualisiert …" : "Logs aktualisieren",
+                MenuEntry(cacheRefresh.isRunning(cache.code) ? "Wird aktualisiert …" : "Cache aktualisieren",
                           systemImage: "arrow.clockwise", id: "refresh",
                           isDisabled: !canRefreshSelectedCache, runsImmediately: true) { [weak self] in
                     self?.refreshSelectedCache()
