@@ -243,7 +243,8 @@ struct CacheDetailView: View {
                     .font(.headline)
                 Text(canFetch
                      ? "Zu diesem Cache stehen Beschreibung, Hinweis und Wegpunkte noch nicht in der Liste. "
-                       + "iCacheBox kann sie zusammen mit den Logs von geocaching.com holen."
+                       + "iCacheBox kann sie zusammen mit den Logs und den Bildern des Listings von "
+                       + "geocaching.com holen."
                      : "Zu diesem Cache stehen Beschreibung, Hinweis und Wegpunkte noch nicht in der Liste. "
                        + "Zum Nachladen muss der Zugriff auf geocaching.com eingeschaltet und angemeldet sein "
                        + "(Mehr › Einstellungen).")

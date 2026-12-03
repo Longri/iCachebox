@@ -319,9 +319,9 @@ aus der GPX-Datei bleibt stehen, wenn geocaching.com gerade keine liefert.
 Caches, die du über **Caches herunterladen** geholt hast, haben nur die Übersicht – keine Beschreibung,
 keinen Hinweis, keine Wegpunkte. Öffnest du bei so einem Cache den Reiter **Beschr.**, steht dort statt der
 Beschreibung der Hinweis **Beschreibung fehlt noch** und darunter der Knopf **Jetzt nachladen**. Ein Tipp
-darauf macht genau dasselbe wie **Cache aktualisieren**: Beschreibung, Hinweis, Wegpunkte und die neuesten
-Logs kommen auf einmal, und der Kasten verschwindet. Bist du nicht angemeldet oder ist der Schalter aus,
-sagt der Kasten das und der Knopf bleibt grau.
+darauf macht genau dasselbe wie **Cache aktualisieren**: Beschreibung, Hinweis, Wegpunkte, die neuesten
+Logs und die Bilder des Listings (Reiter **Spoiler**) kommen auf einmal, und der Kasten verschwindet.
+Bist du nicht angemeldet oder ist der Schalter aus, sagt der Kasten das und der Knopf bleibt grau.
 
 Die Logs zeigen danach auch, wie viele Funde die Loggerin hat und ob sie einen Favoritenpunkt vergeben hat
 (gelber Stern). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der

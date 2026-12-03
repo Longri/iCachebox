@@ -851,6 +851,11 @@ es: „3 Logs geladen, 3 neu, dazu Beschreibung, Hinweis und 3 Wegpunkte“. Nic
 Ein leerer Teil der Seite ersetzt keinen vorhandenen, `Listing.isEmpty` hält eine geänderte Seite davon ab,
 ein gespeichertes Listing zu leeren, `CacheDatabase.upsert(_ waypoint:)` lässt eigene Wegpunkte in Ruhe, und
 ein zweiter Lauf meldet nur noch „3 Logs geladen“ (nichts Neues, keine doppelten Wegpunkte).
+Mit derselben Seite kommen auch die Listing-Bilder (Reiter „Spoiler“) und über das Logbuch die Logbilder –
+das tat die Aktualisierung schon seit dem 3.12., der Kasten sagt es jetzt auch („zusammen mit den Logs und
+den Bildern des Listings“). Im Simulator nachgestellt mit zwei Spoiler-Links auf der erfundenen Cache-Seite
+und einem Bild am ersten Log: „3 Logs geladen, 3 neu, dazu Beschreibung, Hinweis und 3 Wegpunkte, 3 Bilder,
+3 heruntergeladen“, beide Spoiler mit Titel im Reiter, Hinweis da.
 Dabei behoben: Der Banner der letzten Aktualisierung blieb beim Wechsel auf einen anderen Cache stehen und
 meldete dessen Ergebnis für den neuen Cache; `AppState.select` wirft `cacheRefresh.message`/`errorMessage`
 jetzt weg, sobald ein anderer Cache gewählt wird.
