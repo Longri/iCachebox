@@ -63,6 +63,12 @@ struct AccountView: View {
                     CacheboxListText("Pocket Queries gibt es nur für Premium-Mitglieder.")
                 }
             }
+            if !web.cookieNames.isEmpty {
+                LabeledContent("Sitzung", value: web.cookieNames.joined(separator: ", "))
+                    .cacheboxListRow(index: 3)
+                CacheboxListText("Die Namen der übernommenen Cookies – nur die Namen, nie ihr Inhalt. "
+                                 + "Steht hier nur „gspkauth“, hat die Anmeldeseite nicht mehr hergegeben.")
+            }
             Button(role: .destructive) {
                 web.signOut()
             } label: {

@@ -107,9 +107,12 @@ private let signInPage = """
 
         let session = GCWebSession(store: GCWebMemoryCookieStore(cookie: GCWebCookie(value: "alt")),
                                    addresses: .init(web: server.baseURL, imageCDN: server.baseURL))
-        await #expect(throws: GCWebError.sessionExpired) {
+        let error = await #expect(throws: GCWebError.self) {
             try await session.text(for: server.baseURL.appending(path: "/geocache/GCTEST1"))
         }
+        #expect(error?.isSessionExpired == true)
+        // the message names the way it took, so that a report from a device says where it bounced
+        #expect(error?.localizedDescription.contains("/account/signin") == true)
     }
 
     /// The sign-in page with status 200 in place of the page that was asked for means the same.
@@ -120,9 +123,11 @@ private let signInPage = """
 
         let session = GCWebSession(store: GCWebMemoryCookieStore(cookie: GCWebCookie(value: "alt")),
                                    addresses: .init(web: server.baseURL, imageCDN: server.baseURL))
-        await #expect(throws: GCWebError.sessionExpired) {
+        let error = await #expect(throws: GCWebError.self) {
             try await session.text(for: server.baseURL.appending(path: "/geocache/GCTEST1"))
         }
+        #expect(error?.isSessionExpired == true)
+        #expect(error?.localizedDescription.contains("/geocache/GCTEST1") == true)
     }
 
     /// A server that points in a circle without ever reaching the sign-in page: stop after a few steps

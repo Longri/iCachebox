@@ -37,13 +37,18 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
         var current = request
         current.httpShouldHandleCookies = false
         var seen: [URL] = [request.url].compactMap { $0 }
+        var trail: [String] = []
         for _ in 0...Self.maxRedirects {
             let (data, response) = try await once(current)
             guard let next = Self.redirect(of: current, response: response) else { return (data, response) }
-            // a redirect to the sign-in page is the answer: the session is spent. Handing the 302 back
-            // lets `GCWebSession` say so instead of walking into the loop.
-            if let target = next.url, GCWebParser.isSignInURL(target) { return (data, response) }
-            seen.append(next.url ?? current.url!)
+            let target = next.url ?? current.url!
+            trail.append("\(Self.path(of: current.url)) →\(response.statusCode) \(Self.path(of: target))")
+            // a redirect to the sign-in page is the answer: the session is spent. Saying so here, with
+            // the way it took, beats walking into the loop and reporting it as a transport error.
+            if GCWebParser.isSignInURL(target) {
+                throw GCWebError.sessionExpired(trail.suffix(2).joined(separator: ", "))
+            }
+            seen.append(target)
             current = next
         }
         throw GCWebError.redirectLoop(seen.map { $0.absoluteString })
@@ -74,6 +79,13 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
         }
         if !sameSite(request.url, target) { next.setValue(nil, forHTTPHeaderField: "Cookie") }
         return next
+    }
+
+    /// An address as its path alone, for the trail in an error message.
+    static func path(of url: URL?) -> String {
+        guard let url else { return "?" }
+        let path = url.path(percentEncoded: false)
+        return path.isEmpty ? url.absoluteString : path
     }
 
     /// Same host, or both inside geocaching.com (the images sit on `imgcdn.geocaching.com`).

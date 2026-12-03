@@ -15,8 +15,9 @@ public enum GCWebError: Error, LocalizedError, Equatable {
     case notEnabled
     /// No session cookie stored - the user has to sign in first.
     case notSignedIn
-    /// The cookie is there but the server does not accept it any more.
-    case sessionExpired
+    /// The cookie is there but the server does not accept it any more. The text says where that showed
+    /// up (which page bounced where), so that a report from a device names the spot.
+    case sessionExpired(String)
     /// 429 or 403 with a rate limit hint; `retryAfter` as the server gave it.
     case rateLimited(retryAfter: TimeInterval?)
     /// The server refused the request; no second try with another identity is made.
@@ -38,8 +39,10 @@ public enum GCWebError: Error, LocalizedError, Equatable {
             "Der Zugriff auf geocaching.com ist in den Einstellungen ausgeschaltet."
         case .notSignedIn:
             "Nicht bei geocaching.com angemeldet."
-        case .sessionExpired:
-            "Die Anmeldung bei geocaching.com ist abgelaufen – bitte neu anmelden."
+        case .sessionExpired(let where_):
+            where_.isEmpty
+                ? "Die Anmeldung bei geocaching.com ist abgelaufen – bitte neu anmelden."
+                : "Die Anmeldung bei geocaching.com ist abgelaufen – bitte neu anmelden. (\(where_))"
         case .rateLimited(let retryAfter):
             if let retryAfter {
                 "Zu viele Anfragen an geocaching.com – in \(Int(retryAfter.rounded())) s wieder versuchen."
@@ -62,6 +65,12 @@ public enum GCWebError: Error, LocalizedError, Equatable {
         case .network(let detail):
             "Keine Verbindung zu geocaching.com (\(detail))."
         }
+    }
+
+    /// Whether this is a spent session, whatever the detail says.
+    public var isSessionExpired: Bool {
+        if case .sessionExpired = self { return true }
+        return false
     }
 
     /// The last steps of a redirect walk as paths, so that the message says where it went round.
@@ -246,7 +255,7 @@ public actor GCWebSession {
         cachedUser = nil
         do {
             let user = try await user(forceReload: true)
-            guard user.isLoggedIn else { throw GCWebError.sessionExpired }
+            guard user.isLoggedIn else { throw GCWebError.sessionExpired("params: nicht angemeldet") }
             try store.save(cookie)
             return user
         } catch {
@@ -267,6 +276,14 @@ public actor GCWebSession {
         (try? currentCookie()) != nil
     }
 
+    /// The names of the cookies the sign-in handed over, session cookie first. Names only - a value is
+    /// as good as a password. Shown in the account page, so that a report says how much of the jar
+    /// actually came across.
+    public func cookieNames() -> [String] {
+        guard let cookie = try? currentCookie() else { return [] }
+        return [cookie.name] + cookie.others.keys.sorted()
+    }
+
     /// The signed-in user. Also the cheapest way to see whether the session still works.
     public func user(forceReload: Bool = false) async throws -> GCWebUser {
         if !forceReload, let cachedUser { return cachedUser }
@@ -274,7 +291,7 @@ public actor GCWebSession {
         guard let user = GCWebParser.serverParameters(text) else {
             throw GCWebError.parserChanged("serverparameters")
         }
-        guard user.isLoggedIn else { throw GCWebError.sessionExpired }
+        guard user.isLoggedIn else { throw GCWebError.sessionExpired("params: nicht angemeldet") }
         cachedUser = user
         return user
     }
@@ -314,12 +331,16 @@ public actor GCWebSession {
         case 200...299:
             // the sign-in page means the cookie is spent - geocaching.com serves it with status 200,
             // either at its own address or in place of the page that was asked for
-            if let url = response.url, GCWebParser.isSignInURL(url) { throw GCWebError.sessionExpired }
-            if GCWebParser.isSignInPage(data) { throw GCWebError.sessionExpired }
+            if let shown = response.url, GCWebParser.isSignInURL(shown) {
+                throw GCWebError.sessionExpired("Anmeldeseite unter \(Self.short(shown))")
+            }
+            if GCWebParser.isSignInPage(data) {
+                throw GCWebError.sessionExpired("Anmeldeseite statt \(Self.short(url))")
+            }
             return data
         case 300...399, 401:
             // the client follows redirects itself; one that is left over points at the sign-in page
-            throw GCWebError.sessionExpired
+            throw GCWebError.sessionExpired("\(response.statusCode) bei \(Self.short(url))")
         case 403:
             throw GCWebError.forbidden
         case 404:
@@ -338,6 +359,12 @@ public actor GCWebSession {
         }
         guard let cookie, !cookie.value.isEmpty else { throw GCWebError.notSignedIn }
         return cookie
+    }
+
+    /// An address as its path alone - enough to name the spot, without query strings in a message.
+    static func short(_ url: URL) -> String {
+        let path = url.path(percentEncoded: false)
+        return path.isEmpty ? url.absoluteString : path
     }
 
     static func retryAfter(from response: HTTPURLResponse) -> TimeInterval? {

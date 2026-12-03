@@ -725,6 +725,22 @@ ganzen Satz läuft Anmelden („Angemeldet als Testerin, Premium“) und „Logs
 hindurch („5 Logs geladen, 5 neu, 5 Bilder, 5 heruntergeladen“). Nicht geprüft: das echte geocaching.com
 (kein Konto benutzt), ob der Fehler auf dem iPhone damit wirklich weg ist, iPad, VoiceOver.
 
+Fehlersuche am Gerät: Meldung nennt die Stelle, Cookie-Namen sichtbar (seit 3.12.2026): Der Umleitungsfix
+oben hat den Fehler auf dem iPhone nicht beseitigt – statt „Zu viele HTTP-Umleitungen“ steht dort jetzt „Die
+Anmeldung ist abgelaufen“, und ein erneutes Anmelden hilft nicht. Was fehlt, sind Daten vom Gerät, denn
+nachstellen lässt sich das nur mit einem echten Konto. Also: `GCWebError.sessionExpired` trägt einen Text, der
+sagt, wo es auffiel – der Weg der Umleitung (`/geocache/GCB157 →302 /account/signin`), „Anmeldeseite statt
+<Pfad>“ bei Status 200, oder „params: nicht angemeldet“, wenn schon die Kennung des Kontos verneint wird. Damit
+unterscheidet die nächste Meldung die drei Fälle, die bisher gleich aussahen. Dazu zeigt Mehr ›
+Geocaching-Konto unter „Sitzung“ die **Namen** der übernommenen Cookies (nie ihren Inhalt): steht da nur
+`gspkauth`, hat die Anmeldeseite nicht mehr hergegeben, und die zweite Hälfte des Fixes oben läuft ins Leere.
+Außerdem wirft ein Bounce die Anmeldung nicht mehr weg: `GeocachingWebAccount.handle` fragt erst `params`, ob
+die Sitzung wirklich tot ist – vorher meldete die App nach jedem fehlgeschlagenen Abruf ab, und der Nutzer
+meldete sich umsonst neu an. Geprüft: 147 Tests (zwei davon prüfen jetzt, dass die Meldung den Weg nennt) und
+im Simulator gegen den Testserver (Sitzung zeigt „gspkauth, CGID“; ein Server, der eine dritte Zutat verlangt,
+führt zu „… abgelaufen – bitte neu anmelden. (/geocache/GCB157 →302 /account/signin)“). Nicht geprüft: das
+echte geocaching.com; die Ursache dort ist weiter offen.
+
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
 Nachtmodus, Kachel-Cache auf Platte, Pixel-Vergleich gegen Java-AWT-Rendering, SVG `<use>`/Gradienten/`<pattern>` (betrifft z. B.

@@ -45,6 +45,9 @@ final class GeocachingWebAccount {
     private(set) var lastError: String?
     /// The sign-in sheet is up.
     var showsSignIn = false
+    /// The names of the cookies of the current session - for the account page, so that it is visible
+    /// whether the whole jar came across or only `gspkauth`.
+    private(set) var cookieNames: [String] = []
 
     let session: GCWebSession
     let provider: GCWebProvider
@@ -76,6 +79,7 @@ final class GeocachingWebAccount {
         let name = defaults.string(forKey: Key.username) ?? ""
         guard !name.isEmpty else { return }
         status = .signedIn(username: name, premium: defaults.bool(forKey: Key.premium))
+        cookieNames = await session.cookieNames()
     }
 
     /// Takes over the cookie the user's own sign-in produced and asks geocaching.com who that is.
@@ -86,6 +90,7 @@ final class GeocachingWebAccount {
         do {
             let user = try await session.signIn(cookie: cookie)
             status = .signedIn(username: user.username, premium: user.isPremium)
+            cookieNames = await session.cookieNames()
             UserDefaults.standard.set(user.username, forKey: Key.username)
             UserDefaults.standard.set(user.isPremium, forKey: Key.premium)
         } catch {
@@ -97,6 +102,7 @@ final class GeocachingWebAccount {
     func signOut() {
         status = .signedOut
         lastError = nil
+        cookieNames = []
         UserDefaults.standard.removeObject(forKey: Key.username)
         UserDefaults.standard.removeObject(forKey: Key.premium)
         let session = session
@@ -110,8 +116,16 @@ final class GeocachingWebAccount {
     }
 
     /// An expired session puts the user back on the sign-in button instead of leaving a dead state behind.
+    ///
+    /// A page that sends us to the sign-in form need not mean the cookie is spent, so the server is asked
+    /// who we are before a working sign-in is thrown away - otherwise the user signs in again for nothing.
     func handle(_ error: any Error) {
-        if let error = error as? GCWebError, error == .sessionExpired { signOut() }
         lastError = error.localizedDescription
+        guard let error = error as? GCWebError, error.isSessionExpired else { return }
+        let session = session
+        Task { @MainActor in
+            if let user = try? await session.user(forceReload: true), user.isLoggedIn { return }
+            signOut()
+        }
     }
 }

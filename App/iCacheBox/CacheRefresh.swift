@@ -123,7 +123,7 @@ final class CacheRefresh {
             } catch {
                 // a single image that will not come must not stop the rest
                 failed += 1
-                if let error = error as? GCWebError, error == .sessionExpired || error == .forbidden {
+                if let error = error as? GCWebError, error.isSessionExpired || error == .forbidden {
                     account.handle(error)
                     break
                 }

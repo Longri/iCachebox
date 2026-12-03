@@ -177,7 +177,8 @@ struct GCWebSessionTests {
     /// An expired session answers with the sign-in page and status 200.
     @Test func seesAnExpiredSession() async {
         let (session, _) = session([.init(json: "<form name=\"SignInForm\"></form>")])
-        await #expect(throws: GCWebError.sessionExpired) { try await session.user() }
+        let error = await #expect(throws: GCWebError.self) { try await session.user() }
+        #expect(error?.isSessionExpired == true)
     }
 
     /// 429 is passed on with its waiting time; nothing is tried again by itself.
@@ -200,9 +201,10 @@ struct GCWebSessionTests {
                                    .init(json: serverParameters)])
         let session = GCWebSession(store: store, http: http)
 
-        await #expect(throws: GCWebError.sessionExpired) {
+        let error = await #expect(throws: GCWebError.self) {
             try await session.signIn(cookie: GCWebCookie(value: "kaputt"))
         }
+        #expect(error?.isSessionExpired == true)
         #expect(try store.load() == nil)
 
         let user = try await session.signIn(cookie: GCWebCookie(value: "gut"))
