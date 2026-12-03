@@ -144,8 +144,8 @@ public final class FeatureCatalog {
                     new Feature("cache-details-16", "Kurzklick-Reaktion der Liste umschalten", false))),
             new Section("fieldnoteListIcon.png", "Fotos, Spoiler & Aufnahmen",
                     "Bilder zum Cache ansehen und Aufnahmen unterwegs starten.", List.of(
-                    new Feature("aufnahmen-01", "Spoilerbilder als Vorschau und im Vollbild anzeigen, zoomen", false),
-                    new Feature("aufnahmen-02", "Spoiler und Logbilder nachladen", false),
+                    new Feature("aufnahmen-01", "Spoilerbilder als Vorschau und im Vollbild anzeigen, zoomen", true),
+                    new Feature("aufnahmen-02", "Spoiler und Logbilder nachladen", true),
                     new Feature("aufnahmen-03", "Bilder in einer anderen App öffnen", false),
                     new Feature("aufnahmen-04", "Foto aufnehmen", false),
                     new Feature("aufnahmen-05", "Video aufnehmen", false),
