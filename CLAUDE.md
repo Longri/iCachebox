@@ -228,11 +228,19 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
   - Version `1.0.0.<Commits>`: `MARKETING_VERSION` = 1.0.0, Build-Phase „Version aus Git“ (läuft nach der
     Info.plist-Verarbeitung, vor dem Signieren) setzt `CFBundleVersion` = `git rev-list --count HEAD` und schreibt
     `ICBBuildTime` (UTC) und `ICBUncommittedChanges`; dafür `ENABLE_USER_SCRIPT_SANDBOXING = NO` am App-Target.
+    Dazu `ICBGitBranch`, `ICBGitCommit` und `ICBGitHubRepository` (aus `git remote get-url origin`).
     Angezeigt in Mehr › Über (`AboutView.swift`, `AppVersion`) und rechts in der Zeile „Über“. Nach einem Commit
     zählt der nächste Build eins weiter; ein Build mit nicht committeten Änderungen trägt noch die alte Zahl.
     Über wie Cachebox `AboutView`: `splash-back` als Hintergrund (`CacheboxUI/SplashBack`, `cacheboxPage { … }`),
     oben das Logo `CacheboxUI/ICacheBoxLogo` = Kopie von `Website/…/images/icachebox-logo.svg` ohne `<use>`
     (bei Änderungen nachziehen)
+  - Ist der Build der neueste? `GitHubVersion.swift` (`GitHubVersionCheck`, nicht in Cachebox): fragt in einem
+    `Task` die Zahl der Commits auf GitHub ab (`GET /repos/<owner>/<name>/commits?per_page=1`, die Seite
+    `rel="last"` im `Link`-Kopf ist die Zahl der Commits – ohne Token, 60 Abfragen je Stunde) und vergleicht sie
+    mit `CFBundleVersion`; Antwort eine Minute lang gehalten, `state` = idle/checking/ahead/current/behind/failed
+    mit `color`, `summary` und `explanation`. Die Version steht grün (Build weiter als GitHub), schwarz (gleich)
+    oder rot (GitHub weiter) – in Mehr › Über und in der Zeile „Über“; die Zeile „Stand auf GitHub“ nennt die
+    Differenz und fragt bei einem Tipp erneut
   - `App/iCacheBox-Info.plist` wird mit der generierten Info.plist zusammengeführt (ATS-Ausnahme nur für
     `repository.freizeitkarte-osm.de`, der Katalog gibt es nur per HTTP; Dateien kommen per HTTPS;
     `UIBackgroundModes` = `location` für die Annäherungsmeldung bei gesperrtem Bildschirm)
@@ -667,6 +675,22 @@ geocaching.com: einschalten, anmelden, Liste mit zwei Queries, Laden und Import 
 abgeschalteter Server zeigt „Keine Verbindung zu geocaching.com“. Nicht geprüft: echte Pocket Queries bei
 geocaching.com (dafür müsste ein Konto benutzt werden, siehe oben), sehr große Queries (1000 Caches, die ZIP
 liegt beim Laden ganz im Speicher), Basic-Konto ohne Queries, iPad, VoiceOver, echtes Gerät.
+
+Ist die installierte App die neueste? (seit 3.12.2026, nicht in Cachebox – Wunsch des Nutzers: beim Testen auf
+dem iPhone war nie sicher, ob der aktuelle Build drauf ist): Die Build-Nummer ist die Zahl der Commits, also
+fragt die App GitHub nach der Zahl der Commits auf dem Standardzweig und färbt die Version danach – grün, wenn
+der Build weiter ist als GitHub (eigener Zweig oder noch nicht gepusht), schwarz bei Gleichstand, rot, wenn auf
+GitHub mehr Commits liegen. Die Abfrage läuft in einem `Task` beim Erscheinen von Mehr bzw. Über, die Oberfläche
+wartet nie darauf; eine Antwort wird eine Minute gehalten, ein Tipp auf „Stand auf GitHub“ fragt sofort neu.
+Abweichungen: Verglichen werden nur Zahlen, nicht die Commits selbst – ein Zweig, der zwei Commits voraus ist,
+während auf GitHub zwei andere liegen, sieht aus wie Gleichstand (für ein Ein-Personen-Projekt mit
+Fast-Forward-Merges reicht das); der Standardzweig wird nicht benannt (GitHub nimmt ihn ohne `sha`); ohne
+GitHub-Remote im Checkout bleibt die Zeile leer. Geprüft: der Parser des `Link`-Kopfs gegen die echte Antwort
+und fünf Fälle (kein `rel="last"`, nur `prev`/`first`, Unsinn), im Simulator alle vier Zustände gegen das echte
+GitHub (2 voraus grün, aktuell schwarz, 8 zurück rot, unbekanntes Repository – die beiden mittleren mit von Hand
+gesetzter `CFBundleVersion` in der installierten App), Farbe in Mehr und in Über, erneutes Fragen per Tipp.
+Nicht geprüft: Verhalten ohne Netz und bei erreichtem Abfragelimit (403), echtes Gerät, iPad, VoiceOver.
+Anleitung um „Ist das die neueste Version?“ ergänzt.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

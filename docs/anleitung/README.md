@@ -599,6 +599,14 @@ beziehungsweise sein Final. Wechselst du das Ziel, fängt die Überwachung von v
 Unter **Sonstiges › Mehr › Über** stehen die Version, zum Beispiel 1.0.0.21, und wann sie gebaut wurde. Die letzte
 Stelle zählt die Änderungen am Quellcode (Commits) und wächst mit jeder neuen Version.
 
+**Ist das die neueste Version?**
+Die Version sagt es selbst, in Über und in der Zeile **Über** auf der Seite **Mehr**: Sie steht **schwarz**, wenn
+der Build so viele Commits hat wie der Quellcode auf GitHub – dann testest du den aktuellen Stand. **Grün** heißt,
+dass der Build neuer ist als das, was auf GitHub liegt (zum Beispiel aus einem eigenen Zweig), **rot**, dass auf
+GitHub schon mehr Commits liegen: Dann ist die App auf dem iPhone nicht die neueste. Die Zeile **Stand auf GitHub**
+in Über nennt den Unterschied in Zahlen und holt ihn bei einem Tipp neu. Gefragt wird im Hintergrund, die App
+wartet nie darauf; ohne Netz bleibt die Version schwarz und darunter steht, warum der Stand unbekannt ist.
+
 **Woher bekomme ich GPX-Dateien?**
 Von geocaching.com (einzelne Caches als „GPX-Datei“, Pocket Queries mit Premium-Mitgliedschaft), aus GSAK, aus
 c:geo (Export als GPX) oder von Opencaching. Auch Cachebox für Android exportiert GPX-Dateien.

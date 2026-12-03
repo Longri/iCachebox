@@ -6,6 +6,8 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AppState.self) private var state
     @AppStorage(StorageKey.onboardingCompleted) private var onboardingCompleted = true
+    /// Asked in the background when the page appears, so that the version below is already coloured.
+    private let github = GitHubVersionCheck.shared
 
     var body: some View {
         NavigationStack {
@@ -60,6 +62,7 @@ struct MoreView: View {
                     LabeledContent {
                         Text(AppVersion.version)
                             .monospacedDigit()
+                            .foregroundStyle(github.state.color)
                     } label: {
                         Label("Über", systemImage: "info.circle")
                     }
@@ -68,6 +71,7 @@ struct MoreView: View {
             }
             .cacheboxPage()
             .navigationTitle("Mehr")
+            .task { github.check() }
         }
         .environment(\.colorScheme, .light)   // also the navigation bar and the pages behind the entries
     }
