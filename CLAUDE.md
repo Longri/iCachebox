@@ -31,7 +31,8 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `CoordinateEntry.swift` (Logik der Koordinateneingabe = Cachebox `EditCoord`: Zellen je Ziffer, Formate Dec/Min/Sec/UTM,
     Fokus-Sprung `setNextFocus`/`focusStartLon`), `UTM.swift` (eigene Krüger-Reihe, Zonen/Bänder wie Cachebox
     `UTMConvert`), `CoordinateParser.swift` (`Coordinate(parsing:)` für Einfügen, wie `Coordinate.parseCoordinate`),
-    `HeadingDamper.swift` (glättet Kompass-/Kursrichtungen für die ausgerichtete Karte; nicht in Cachebox)
+    `HeadingDamper.swift` (glättet Kompass-/Kursrichtungen für die ausgerichtete Karte; nicht in Cachebox),
+    `ROT13.swift` (`rot13`/`String.rot13` wie Cachebox `UnitFormatter.Rot13`, für den Hinweis-Dialog)
   - `Geocaching/` – Anmeldung an der Geocaching-API (OAuth 2.0 mit PKCE, RFC 7636): `GeocachingOAuth.swift`
     (Autorisierungs-URL, Callback lesen, Token- und Refresh-Anfrage, Antwort auswerten – alles ohne Netz und
     damit testbar), `GeocachingTokenStore.swift` (`GeocachingTokens`, Schlüsselbund, Speicher für Tests),
@@ -115,7 +116,8 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Drehung; ein Wegtext, der dabei kopfüber stünde, wird umgedreht neu gezeichnet (nur beim Überschreiten des
     rechten Winkels zum Weg)
   - Caches: `CacheListModel.swift` (Listen in `Documents/Lists`, Sortierung, Filter, Import), `CacheListView.swift`,
-    `CacheListsView.swift`, `CacheFilterView.swift`, `ImportView.swift`, `CacheDetailView.swift`, `HTMLView.swift`
+    `CacheListsView.swift`, `CacheFilterView.swift`, `ImportView.swift`, `CacheDetailView.swift`, `HintView.swift`
+    (Hinweis-Dialog wie Cachebox `ShowHint`/`Hint`: ROT13 verschlüsselt, Knopf dekodiert), `HTMLView.swift`
     (WKWebView ohne JavaScript), `LocationModel.swift`, `CachePresentation.swift` (Cachetyp-/Wegpunkt-Icons
     aus Cachebox, `Assets.xcassets/Cachebox`, Namen wie die Sprites dort; Rechte noch ungeklärt, siehe UI-KONZEPT.md),
     `CacheAttributes.swift` (Attribut-Icons wie Cachebox `DescriptionViewControl`: zutreffende zuerst, dann nicht
@@ -617,6 +619,20 @@ Version-2-Liste. Nicht geprüft: die echte Anmeldung bei geocaching.com und echt
 ein Konto benutzt werden, siehe oben), der Doppeltipp (zwei Tipps lassen sich über die Simulator-Steuerung
 nicht schnell genug hintereinander schicken), Premium-Caches, sehr viele Bilder, echtes Gerät, iPad,
 VoiceOver.
+
+Hinweis verschlüsselt mit ROT13 (seit 3.12.2026, wie Cachebox `ShowHint`/`Hint`): Der Hinweis stand bisher im
+Klartext in einem System-Alert; jetzt kommt er wie in Cachebox ROT13-verschlüsselt und der Knopf macht ihn lesbar.
+`rot13` liegt in CacheboxCore (`ROT13.swift`, wie `UnitFormatter.Rot13`: nur ASCII-Buchstaben, alles andere bleibt,
+zweimal angewandt kommt der Text zurück), der Dialog in `HintView.swift` – ein Sheet im Tagesskin wie `ParkingView`,
+nur so hoch wie der Hinweis (gemessen mit `onGeometryChange`, gedeckelt bei 260 pt, darüber scrollt er; zweiter
+Stopp `.large`). Abweichungen: Cachebox beschriftet den Knopf immer „Dekodieren“, auch wenn der Text schon lesbar
+ist und ein Tipp ihn wieder verschlüsselt – hier sagt die Beschriftung, was der Tipp tut („Dekodieren“/„Kodieren“);
+Cachebox ist ein `ButtonDialog` in der Bildschirmmitte, hier ein Sheet von unten; die Hinweise der Wegpunkte
+(Liste, Karten-Blase, Kompass) bleiben im Klartext, wie in Cachebox. Geprüft: vier Tests in CacheboxCore
+(Alphabet, Umlaute/Ziffern/Koordinaten bleiben, zweimal gibt den Text zurück, leerer Text) und im Simulator
+(Glühbirne in den Details und „Hinweis“ im Knopf-Menü, Dekodieren und zurück, Ziehen auf den großen Stopp,
+Schließen, erneutes Öffnen kommt wieder verschlüsselt). Nicht geprüft: sehr langer Hinweis (Scrollen), echtes
+Gerät, iPad, VoiceOver, Querformat.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

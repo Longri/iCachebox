@@ -195,7 +195,9 @@ Menü des Knopfs oder per Wischen (nach rechts Wegpunkte, nach unten Logs):
   Logs samt Bildern direkt von geocaching.com (siehe unten).
 - **Spoiler:** Die Bilder, die der Owner ins Listing gestellt hat. Sie kommen mit demselben **Logs aktualisieren**.
 
-Die Glühbirne oben rechts zeigt den **Hinweis**. Unter **⋯** – und genauso im Menü des Cache-Knopfs – findest du
+Die Glühbirne oben rechts zeigt den **Hinweis**. Er steht wie in Cachebox zunächst verschlüsselt da (ROT13, jeder
+Buchstabe um 13 Stellen verschoben), damit du beim Blick aufs Display nicht versehentlich die Lösung liest;
+**Dekodieren** macht ihn lesbar, **Kodieren** verschlüsselt ihn wieder. Unter **⋯** – und genauso im Menü des Cache-Knopfs – findest du
 außerdem: auf der Karte zeigen, als gefunden markieren, Favorit, **Notiz bearbeiten** (deine eigene Notiz, die beim
 nächsten Import erhalten bleibt), Koordinaten kopieren, im Browser öffnen und den Cache aus der Liste löschen.
 Hinweis und Notiz erreichst du über den Cache-Knopf auch von jeder anderen Ansicht aus (lange drücken, oder nach links

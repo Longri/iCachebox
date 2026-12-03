@@ -93,10 +93,9 @@ private struct MainScreen: View {
             if !Task.isCancelled { state.refreshSelectedWaypoint() }
         }
         // dialogs of the cache button, which can be opened from every view
-        .alert("Hinweis", isPresented: $details.showHint) {
-            Button("Schließen", role: .cancel) {}
-        } message: {
-            Text(state.selectedDetails?.cache.hint ?? "")
+        // the hint, encoded with ROT13 until the button decodes it (Cachebox `ShowHint`/`Hint`)
+        .sheet(isPresented: $details.showHint) {
+            HintView(hint: state.selectedDetails?.cache.hint ?? "")
         }
         .sheet(isPresented: $details.editingNote) {
             if let cache = state.selectedDetails?.cache {
