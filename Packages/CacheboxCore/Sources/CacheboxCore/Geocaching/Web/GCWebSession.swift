@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // The addresses and the shape of the answers below were taken from the public c:geo sources
 // (Apache-2.0, github.com/cgeo/cgeo, commit 5c2242e7016c2c4280c8eea476c560dc06451e41 of 29.11.2026),
@@ -250,6 +251,8 @@ public actor GCWebSession {
     /// Takes over the cookie the user's sign-in in the web view produced and checks it right away.
     @discardableResult
     public func signIn(cookie: GCWebCookie) async throws -> GCWebUser {
+        let names = ([cookie.name] + cookie.others.keys.sorted()).joined(separator: ", ")
+        GCWebURLSessionClient.log.info("Anmeldung übernommen, Cookies: \(names, privacy: .public)")
         self.cookie = cookie
         loadedCookie = true
         cachedUser = nil
@@ -335,6 +338,7 @@ public actor GCWebSession {
                 throw GCWebError.sessionExpired("Anmeldeseite unter \(Self.short(shown))")
             }
             if GCWebParser.isSignInPage(data) {
+                GCWebURLSessionClient.log.error("Anmeldeformular im Text von \(Self.short(url), privacy: .public)")
                 throw GCWebError.sessionExpired("Anmeldeseite statt \(Self.short(url))")
             }
             return data

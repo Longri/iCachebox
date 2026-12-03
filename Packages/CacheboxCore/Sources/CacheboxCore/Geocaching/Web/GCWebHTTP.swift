@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Fetches the web pages of geocaching.com and walks the redirects itself.
 ///
@@ -22,6 +23,11 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
     /// than a handful means the server is sending us in circles.
     public static let maxRedirects = 5
 
+    /// Writes every step to the console, so that an Xcode log of a run on a device shows what
+    /// geocaching.com answered. Paths and status codes only - never a cookie, and never a query
+    /// string (the logbook carries the user's token in one).
+    static let log = Logger(subsystem: "de.cachebox.icachebox", category: "geocaching-web")
+
     private let session: URLSession
     private let delegate = StopAtRedirect()
 
@@ -40,17 +46,23 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
         var trail: [String] = []
         for _ in 0...Self.maxRedirects {
             let (data, response) = try await once(current)
+            let step = "\(current.httpMethod ?? "GET") \(Self.path(of: current.url))"
+                + " → \(response.statusCode), \(data.count) Bytes"
+            Self.log.info("\(step, privacy: .public)")
             guard let next = Self.redirect(of: current, response: response) else { return (data, response) }
             let target = next.url ?? current.url!
+            Self.log.info("   weiter nach \(Self.path(of: target), privacy: .public)")
             trail.append("\(Self.path(of: current.url)) →\(response.statusCode) \(Self.path(of: target))")
             // a redirect to the sign-in page is the answer: the session is spent. Saying so here, with
             // the way it took, beats walking into the loop and reporting it as a transport error.
             if GCWebParser.isSignInURL(target) {
+                Self.log.error("Anmeldeseite - die Sitzung zählt nicht mehr")
                 throw GCWebError.sessionExpired(trail.suffix(2).joined(separator: ", "))
             }
             seen.append(target)
             current = next
         }
+        Self.log.error("Umleitungsschleife: \(trail.joined(separator: ", "), privacy: .public)")
         throw GCWebError.redirectLoop(seen.map { $0.absoluteString })
     }
 
