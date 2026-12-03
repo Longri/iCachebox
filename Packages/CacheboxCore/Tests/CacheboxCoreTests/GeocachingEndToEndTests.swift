@@ -54,6 +54,9 @@ final class TinyHTTPServer: @unchecked Sendable {
     struct Response {
         var status: Int = 200
         var json: String = "{}"
+        var contentType = "application/json"
+        /// Further header fields, e.g. `Location` for a redirect.
+        var headers: [String: String] = [:]
     }
 
     private let listener: NWListener
@@ -152,11 +155,12 @@ final class TinyHTTPServer: @unchecked Sendable {
 
     private func send(_ response: Response, on connection: NWConnection) {
         let body = Data(response.json.utf8)
+        let extra = response.headers.map { "\($0.key): \($0.value)\r\n" }.joined()
         let head = """
         HTTP/1.1 \(response.status) \(response.status == 200 ? "OK" : "Error")\r
-        Content-Type: application/json\r
+        Content-Type: \(response.contentType)\r
         Content-Length: \(body.count)\r
-        Connection: close\r
+        \(extra)Connection: close\r
         \r
 
         """

@@ -28,6 +28,8 @@ public enum GCWebError: Error, LocalizedError, Equatable {
     /// The page or the JSON is not shaped as expected any more - stop instead of storing rubbish
     /// (connector document, "Bei Strukturänderungen Parser kontrolliert fehlschlagen lassen").
     case parserChanged(String)
+    /// The server kept pointing at the next page; the addresses it ran through, in order.
+    case redirectLoop([String])
     case network(String)
 
     public var errorDescription: String? {
@@ -54,9 +56,19 @@ public enum GCWebError: Error, LocalizedError, Equatable {
             "geocaching.com antwortet mit Fehler \(status)."
         case .parserChanged(let what):
             "geocaching.com hat die Seite geändert (\(what)) – die Funktion ist bis zu einem Update aus."
+        case .redirectLoop(let addresses):
+            "geocaching.com leitet die Anfrage immer weiter (\(Self.shortened(addresses))). "
+                + "Bitte neu anmelden; bleibt es dabei, hat sich die Seite geändert."
         case .network(let detail):
             "Keine Verbindung zu geocaching.com (\(detail))."
         }
+    }
+
+    /// The last steps of a redirect walk as paths, so that the message says where it went round.
+    static func shortened(_ addresses: [String]) -> String {
+        addresses.suffix(3)
+            .map { URL(string: $0).map { $0.path(percentEncoded: false) } ?? $0 }
+            .joined(separator: " → ")
     }
 }
 
@@ -72,15 +84,45 @@ public struct GCWebCookie: Codable, Equatable, Sendable {
     public var value: String
     /// When the app took the cookie over; the server decides the real lifetime.
     public var savedAt: Date
+    /// The other cookies geocaching.com set along with it.
+    ///
+    /// `gspkauth` alone is not the whole session: the site hands out further cookies while signing in,
+    /// and c:geo keeps the whole jar of its login. With the one cookie, pages can answer "please sign
+    /// in" while the sign-in page, which does see the cookie, points straight back at the page - a
+    /// circle that ends in "too many HTTP redirects" instead of an answer.
+    public var others: [String: String]
 
-    public init(name: String = GCWebCookie.authName, value: String, savedAt: Date = Date()) {
+    public init(name: String = GCWebCookie.authName, value: String, savedAt: Date = Date(),
+                others: [String: String] = [:]) {
         self.name = name
         self.value = value
         self.savedAt = savedAt
+        self.others = others.filter { $0.key != name && !$0.key.isEmpty && !$0.value.isEmpty }
     }
 
-    /// The `Cookie` header for a request.
-    public var header: String { "\(name)=\(value)" }
+    /// The `Cookie` header for a request: the session cookie first, the rest in a fixed order.
+    public var header: String {
+        ([(name, value)] + others.sorted { $0.key < $1.key })
+            .map { "\($0.0)=\($0.1)" }
+            .joined(separator: "; ")
+    }
+
+    /// Whether a cookie of `domain` belongs to the site at `host` - `.geocaching.com` covers
+    /// `www.geocaching.com`.
+    public static func belongs(domain: String, to host: String) -> Bool {
+        let domain = domain.lowercased().drop(while: { $0 == "." })
+        let host = host.lowercased()
+        return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
+    }
+
+    // written by an older version without `others`, so that one is read as an empty list
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        value = try values.decode(String.self, forKey: .value)
+        savedAt = try values.decode(Date.self, forKey: .savedAt)
+        others = try values.decodeIfPresent([String: String].self, forKey: .others) ?? [:]
+    }
 }
 
 /// Where the session cookie is kept between launches.
@@ -179,7 +221,7 @@ public actor GCWebSession {
     private var cachedUser: GCWebUser?
 
     public init(store: any GCWebCookieStoring = GCWebKeychainStore(),
-                http: any GeocachingHTTPClient = GeocachingURLSessionClient(),
+                http: any GeocachingHTTPClient = GCWebURLSessionClient(),
                 addresses: Addresses = Addresses(),
                 userAgent: String = "iCacheBox") {
         self.store = store
@@ -263,15 +305,20 @@ public actor GCWebSession {
         let (data, response): (Data, HTTPURLResponse)
         do {
             (data, response) = try await http.send(request)
+        } catch let error as GCWebError {
+            throw error
         } catch {
             throw GCWebError.network(error.localizedDescription)
         }
         switch response.statusCode {
         case 200...299:
-            // the sign-in page with status 200 means the cookie is spent
+            // the sign-in page means the cookie is spent - geocaching.com serves it with status 200,
+            // either at its own address or in place of the page that was asked for
+            if let url = response.url, GCWebParser.isSignInURL(url) { throw GCWebError.sessionExpired }
             if GCWebParser.isSignInPage(data) { throw GCWebError.sessionExpired }
             return data
-        case 302, 401:
+        case 300...399, 401:
+            // the client follows redirects itself; one that is left over points at the sign-in page
             throw GCWebError.sessionExpired
         case 403:
             throw GCWebError.forbidden

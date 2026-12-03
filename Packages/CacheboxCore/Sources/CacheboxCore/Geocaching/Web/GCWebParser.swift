@@ -31,6 +31,12 @@ public enum GCWebParser {
                          avatarURL: info["avatarUrl"] as? String ?? "")
     }
 
+    /// Whether an address is the sign-in page. Being sent there means the session is spent.
+    public static func isSignInURL(_ url: URL) -> Bool {
+        let path = url.path(percentEncoded: false).lowercased()
+        return path.hasPrefix("/account/signin") || path.hasPrefix("/account/login")
+    }
+
     /// geocaching.com answers an expired session with the sign-in page and status 200.
     public static func isSignInPage(_ data: Data) -> Bool {
         guard data.count < 2_000_000, let text = String(data: data, encoding: .utf8) else { return false }

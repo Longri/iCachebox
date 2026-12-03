@@ -40,9 +40,15 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     wirft einen abgelehnten Refresh-Token weg), `GeocachingAPI.swift` (`GET /v1/users/me`, Wiederholung nach
     401, 429 = Ratelimit)
   - `Geocaching/Web/` – die Seiten, die die Webseite selbst benutzt (Endpunkte aus c:geo, Apache-2.0,
-    Commit `5c2242e`, nachgesehen am 29.11.2026; kein Code übernommen): `GCWebSession.swift` (Actor mit dem
-    Sitzungs-Cookie `gspkauth` im Schlüsselbund, `GCWebError` mit deutschen Texten, 302/401 = abgelaufen,
-    403 = gesperrt, 429 = Ratelimit, keine Wiederholung), `GCWebParser.swift` (ohne Netz und damit testbar:
+    Commit `5c2242e`, nachgesehen am 29.11.2026; kein Code übernommen): `GCWebSession.swift` (Actor mit den
+    Sitzungs-Cookies im Schlüsselbund – `gspkauth` und der Rest des Satzes in `GCWebCookie.others`,
+    `header` baut daraus die Kopfzeile –, `GCWebError` mit deutschen Texten, 3xx/401 = abgelaufen,
+    403 = gesperrt, 429 = Ratelimit, `redirectLoop` nennt die letzten Adressen, keine Wiederholung),
+    `GCWebHTTP.swift` (`GCWebURLSessionClient`: folgt Umleitungen selbst, höchstens fünf –
+    `URLSession` folgt ihnen sonst still bis 16 und meldet dann „Zu viele HTTP-Umleitungen“; eigene
+    `URLSession` ohne Cookie-Speicher, damit nur der mitgegebene Satz gilt, 303/POST → GET, Cookie fällt
+    beim Sprung außerhalb von geocaching.com weg, Umleitung auf die Anmeldeseite endet als abgelaufene
+    Sitzung), `GCWebParser.swift` (ohne Netz und damit testbar:
     `serverparameters/params` → Nutzer, `userToken` der Cache-Seite, `seek/geocache.logbook` → Logs samt
     `Images`, Listing-Bilder aus der Seite, numerische HTML-Entities in `plainText`), `GCWebProvider.swift`
     (Actor: Cache-Seite, dann Logbuch, dann Bilder laden; dazu `pocketQueries()`/`downloadPocketQuery`),
@@ -691,6 +697,33 @@ GitHub (2 voraus grün, aktuell schwarz, 8 zurück rot, unbekanntes Repository �
 gesetzter `CFBundleVersion` in der installierten App), Farbe in Mehr und in Über, erneutes Fragen per Tipp.
 Nicht geprüft: Verhalten ohne Netz und bei erreichtem Abfragelimit (403), echtes Gerät, iPad, VoiceOver.
 Anleitung um „Ist das die neueste Version?“ ergänzt.
+
+Umleitungen selbst verfolgen und den ganzen Cookie-Satz übernehmen (seit 3.12.2026, nach einem Fehlerbericht
+vom iPhone): „Logs aktualisieren“ endete auf dem Gerät mit „Keine Verbindung zu geocaching.com (Zu viele
+HTTP-Umleitungen)“. Zwei echte Fehler dahinter, beide behoben: (1) `URLSession` folgte den Umleitungen von
+sich aus bis zur sechzehnten – der Zweig `3xx → sessionExpired` in `GCWebSession.data(for:)` war damit tot und
+ein Rückwurf auf die Anmeldeseite kam als `NSURLErrorHTTPTooManyRedirects` heraus statt als „bitte neu
+anmelden“. Jetzt stoppt `GCWebURLSessionClient` jede Umleitung (Delegate gibt `nil` zurück) und folgt ihr
+selbst, höchstens fünfmal; danach `GCWebError.redirectLoop` mit den letzten drei Adressen im Text, damit ein
+erneuter Fehler unterwegs sagt, wohin die Seite schickt. (2) Von der Anmeldung wurde nur `gspkauth`
+übernommen – geocaching.com setzt dabei mehr als ein Cookie, und mit dem Sitzungs-Cookie allein schickt die
+Seite den Besucher im Kreis. `GCWebSignInView` nimmt jetzt den ganzen Satz der Seite (`GCWebCookie.others`,
+`belongs(domain:to:)`), `header` baut daraus die Kopfzeile; alte Schlüsselbund-Einträge ohne `others` lesen
+sich weiter (eigenes `init(from:)`). Die eigene `URLSession` hat keinen Cookie-Speicher, es gilt also genau
+der mitgegebene Satz. **Nicht bewiesen** ist damit die Ursache auf der echten Seite: Nachstellen hieße, das
+Konto des Nutzers zu benutzen, und das ist nicht geschehen; anonym per `curl` kommt keine Schleife zustande
+(abgemeldet antwortet geocaching.com mit 200 und der Anmeldeseite, eine Cache-Seite leitet immer einmal auf
+die Adresse mit Namen um). Eine erste Vermutung – `URLSession` ersetze den selbst gesetzten `Cookie`-Kopf
+beim Folgen aus ihrem eigenen Speicher – ist durch eine eingebaute Probe widerlegt worden: der alte Code
+schickte das Cookie auch nach der Umleitung mit. Geprüft: 147 Tests in CacheboxCore (13 neue zu Umleitung,
+Cookie-Satz und Anmeldeseite, darunter vier über echtes HTTP gegen `TinyHTTPServer` – Sitzung übersteht die
+301 auf die Adresse mit Namen, Umleitung auf die Anmeldeseite = abgelaufen, Kreis stoppt nach fünf Sprüngen),
+und im Simulator gegen einen lokalen Testserver, der das Verhalten des Geräts nachbaut (jede Cache-Adresse
+301 auf die Adresse mit Namen, geschützte Seiten verlangen beide Cookies): mit `gspkauth` allein steht jetzt
+„Die Anmeldung bei geocaching.com ist abgelaufen – bitte neu anmelden“ statt der Umleitungsmeldung, mit dem
+ganzen Satz läuft Anmelden („Angemeldet als Testerin, Premium“) und „Logs aktualisieren“ durch die 301
+hindurch („5 Logs geladen, 5 neu, 5 Bilder, 5 heruntergeladen“). Nicht geprüft: das echte geocaching.com
+(kein Konto benutzt), ob der Fehler auf dem iPhone damit wirklich weg ist, iPad, VoiceOver.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

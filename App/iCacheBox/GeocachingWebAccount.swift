@@ -79,12 +79,12 @@ final class GeocachingWebAccount {
     }
 
     /// Takes over the cookie the user's own sign-in produced and asks geocaching.com who that is.
-    func finishSignIn(cookie: String) async {
+    func finishSignIn(cookie: GCWebCookie) async {
         isWorking = true
         lastError = nil
         defer { isWorking = false }
         do {
-            let user = try await session.signIn(cookie: GCWebCookie(value: cookie))
+            let user = try await session.signIn(cookie: cookie)
             status = .signedIn(username: user.username, premium: user.isPremium)
             UserDefaults.standard.set(user.username, forKey: Key.username)
             UserDefaults.standard.set(user.isPremium, forKey: Key.premium)

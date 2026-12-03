@@ -9,7 +9,7 @@ import WebKit
 /// login does). The web view keeps nothing on disk; the cookie goes into the keychain.
 struct GeocachingWebSignInView: View {
     let url: URL
-    let onCookie: (String) -> Void
+    let onCookie: (GCWebCookie) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var isLoading = true
@@ -35,7 +35,7 @@ struct GeocachingWebSignInView: View {
 private struct SignInWebView: UIViewRepresentable {
     let url: URL
     @Binding var isLoading: Bool
-    let onCookie: (String) -> Void
+    let onCookie: (GCWebCookie) -> Void
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -50,13 +50,16 @@ private struct SignInWebView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.isLoading = $isLoading
         context.coordinator.onCookie = onCookie
+        context.coordinator.host = url.host() ?? ""
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var isLoading: Binding<Bool>?
-        var onCookie: ((String) -> Void)?
+        var onCookie: ((GCWebCookie) -> Void)?
+        /// Whose cookies are taken over - the host of the sign-in page.
+        var host = ""
         private var reported = false
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -70,11 +73,20 @@ private struct SignInWebView: UIViewRepresentable {
             let path = webView.url?.path.lowercased() ?? ""
             guard !path.contains("/account/signin"), !reported else { return }
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] cookies in
-                guard let self, !self.reported,
-                      let cookie = cookies.first(where: { $0.name == GCWebCookie.authName }),
-                      !cookie.value.isEmpty else { return }
+                guard let self, !self.reported else { return }
+                // the whole jar of this site, not only `gspkauth`: geocaching.com sets more than one
+                // cookie while signing in, and with the session cookie alone some pages send the
+                // visitor round in circles (see GCWebCookie.others)
+                let ours = cookies.filter {
+                    GCWebCookie.belongs(domain: $0.domain, to: self.host) && !$0.value.isEmpty
+                }
+                guard let auth = ours.first(where: { $0.name == GCWebCookie.authName }) else { return }
+                var others: [String: String] = [:]
+                for cookie in ours where cookie.name != GCWebCookie.authName {
+                    others[cookie.name] = cookie.value
+                }
                 self.reported = true
-                self.onCookie?(cookie.value)
+                self.onCookie?(GCWebCookie(value: auth.value, others: others))
             }
         }
 
