@@ -18,6 +18,11 @@ import os
 ///
 /// So: no cookie storage at all, the headers of the request are carried over by hand, and the walk
 /// stops at the sign-in page and after `maxRedirects` steps.
+///
+/// Having no cookie storage costs one thing a browser does without thinking: a page that sets a cookie
+/// and then points at its own address never saw what it had set, so it pointed again, and again. That is
+/// what the device ran into. `merging` therefore folds the `Set-Cookie` of an answer into the next step
+/// of the walk - inside this one walk only, and only as long as it stays on the same site.
 public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Sendable {
     /// How many redirects one request may take. A cache page needs one, a download may need two; more
     /// than a handful means the server is sending us in circles.
@@ -46,12 +51,19 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
         var trail: [String] = []
         for _ in 0...Self.maxRedirects {
             let (data, response) = try await once(current)
-            let step = "\(current.httpMethod ?? "GET") \(Self.path(of: current.url))"
-                + " → \(response.statusCode), \(data.count) Bytes"
+            let cookies = (current.value(forHTTPHeaderField: "Cookie") ?? "")
+                .split(separator: ";").count
+            let step = "\(current.httpMethod ?? "GET") \(Self.pathAndQuery(of: current.url))"
+                + " [\(cookies) Cookies] → \(response.statusCode), \(data.count) Bytes"
             Self.log.info("\(step, privacy: .public)")
+            // the names of what the answer sets, never a single value - a cookie is as good as a password
+            let names = Self.setCookies(of: response, at: current.url ?? request.url!).map(\.name)
+            if !names.isEmpty {
+                Self.log.info("   setzt \(names.joined(separator: ", "), privacy: .public)")
+            }
             guard let next = Self.redirect(of: current, response: response) else { return (data, response) }
             let target = next.url ?? current.url!
-            Self.log.info("   weiter nach \(Self.path(of: target), privacy: .public)")
+            Self.log.info("   weiter nach \(Self.pathAndQuery(of: target), privacy: .public)")
             trail.append("\(Self.path(of: current.url)) →\(response.statusCode) \(Self.path(of: target))")
             // a redirect to the sign-in page is the answer: the session is spent. Saying so here, with
             // the way it took, beats walking into the loop and reporting it as a transport error.
@@ -89,8 +101,55 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
             next.httpMethod = "GET"
             next.httpBody = nil
         }
-        if !sameSite(request.url, target) { next.setValue(nil, forHTTPHeaderField: "Cookie") }
+        if sameSite(request.url, target) {
+            let set = setCookies(of: response, at: request.url ?? target)
+            next.setValue(merging(request.value(forHTTPHeaderField: "Cookie"), with: set),
+                          forHTTPHeaderField: "Cookie")
+        } else {
+            next.setValue(nil, forHTTPHeaderField: "Cookie")
+        }
         return next
+    }
+
+    /// The cookies an answer sets.
+    static func setCookies(of response: HTTPURLResponse, at url: URL) -> [HTTPCookie] {
+        var fields: [String: String] = [:]
+        for (key, value) in response.allHeaderFields {
+            if let key = key as? String, let value = value as? String { fields[key] = value }
+        }
+        return HTTPCookie.cookies(withResponseHeaderFields: fields, for: url)
+    }
+
+    /// Folds the cookies an answer sets into the `Cookie` header of the next step of the walk.
+    ///
+    /// A browser does this without thinking about it. This client has no cookie storage at all - the
+    /// session comes out of the keychain and is put in by hand - so without this a page that sets
+    /// something and then points at itself never gets what it asked for, and the walk goes in circles.
+    /// Only inside one walk and only on the same site: nothing is kept past the answer, and no value is
+    /// ever written to the console.
+    static func merging(_ cookie: String?, with set: [HTTPCookie]) -> String? {
+        guard !set.isEmpty else { return cookie }
+        var order: [String] = []
+        var values: [String: String] = [:]
+        for part in (cookie ?? "").split(separator: ";") {
+            let piece = part.trimmingCharacters(in: .whitespaces)
+            guard let equals = piece.firstIndex(of: "=") else { continue }
+            let name = String(piece[piece.startIndex..<equals])
+            if values[name] == nil { order.append(name) }
+            values[name] = String(piece[piece.index(after: equals)...])
+        }
+        let now = Date()
+        for item in set {
+            // an answer that lets a cookie expire takes it away instead of handing a dead value on
+            if let expires = item.expiresDate, expires <= now {
+                values[item.name] = nil
+                continue
+            }
+            if values[item.name] == nil { order.append(item.name) }
+            values[item.name] = item.value
+        }
+        let joined = order.compactMap { name in values[name].map { "\(name)=\($0)" } }
+        return joined.isEmpty ? nil : joined.joined(separator: "; ")
     }
 
     /// An address as its path alone, for the trail in an error message.
@@ -98,6 +157,21 @@ public final class GCWebURLSessionClient: GeocachingHTTPClient, @unchecked Senda
         guard let url else { return "?" }
         let path = url.path(percentEncoded: false)
         return path.isEmpty ? url.absoluteString : path
+    }
+
+    /// Path and query for the console, with anything that could be a secret taken out: the logbook
+    /// carries the user's `tkn` in its query, and that is as good as a password.
+    static func pathAndQuery(of url: URL?) -> String {
+        guard let url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return path(of: url)
+        }
+        let secret = ["tkn", "token", "key", "auth", "access_token", "code"]
+        let items = (parts.queryItems ?? []).map { item -> String in
+            secret.contains(item.name.lowercased())
+                ? "\(item.name)=…"
+                : "\(item.name)=\(item.value ?? "")"
+        }
+        return path(of: url) + (items.isEmpty ? "" : "?" + items.joined(separator: "&"))
     }
 
     /// Same host, or both inside geocaching.com (the images sit on `imgcdn.geocaching.com`).

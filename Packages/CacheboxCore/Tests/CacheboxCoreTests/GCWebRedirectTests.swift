@@ -48,6 +48,42 @@ private let signInPage = """
         #expect(next.value(forHTTPHeaderField: "Cookie") == nil)
     }
 
+    @Test func takesOverACookieTheRedirectSets() throws {
+        var request = URLRequest(url: URL(string: "https://www.geocaching.com/geocache/GC1")!)
+        request.setValue("gspkauth=secret", forHTTPHeaderField: "Cookie")
+        let next = try #require(GCWebURLSessionClient.redirect(
+            of: request, response: answer(302, "/geocache/GC1", cookies: "pref=1; Path=/")))
+        let header = next.value(forHTTPHeaderField: "Cookie")
+        #expect(header?.contains("gspkauth=secret") == true)
+        #expect(header?.contains("pref=1") == true)
+    }
+
+    @Test func aNewValueReplacesTheOldOneInsteadOfStandingNextToIt() throws {
+        var request = URLRequest(url: URL(string: "https://www.geocaching.com/geocache/GC1")!)
+        request.setValue("gspkauth=alt; CGID=abc", forHTTPHeaderField: "Cookie")
+        let next = try #require(GCWebURLSessionClient.redirect(
+            of: request, response: answer(302, "/geocache/GC1", cookies: "gspkauth=neu; Path=/")))
+        #expect(next.value(forHTTPHeaderField: "Cookie") == "gspkauth=neu; CGID=abc")
+    }
+
+    @Test func aCookieTheAnswerLetsExpireGoesAway() throws {
+        var request = URLRequest(url: URL(string: "https://www.geocaching.com/geocache/GC1")!)
+        request.setValue("gspkauth=secret; pref=1", forHTTPHeaderField: "Cookie")
+        let next = try #require(GCWebURLSessionClient.redirect(
+            of: request,
+            response: answer(302, "/geocache/GC1",
+                             cookies: "pref=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT")))
+        #expect(next.value(forHTTPHeaderField: "Cookie") == "gspkauth=secret")
+    }
+
+    @Test func aForeignHostGetsNothingAtAll() throws {
+        var request = URLRequest(url: URL(string: "https://www.geocaching.com/pocket/downloadpq.ashx?g=1")!)
+        request.setValue("gspkauth=secret", forHTTPHeaderField: "Cookie")
+        let next = try #require(GCWebURLSessionClient.redirect(
+            of: request, response: answer(302, "https://files.example.com/pq.zip", cookies: "pref=1")))
+        #expect(next.value(forHTTPHeaderField: "Cookie") == nil)
+    }
+
     @Test func answersThatAreNoRedirect() {
         let request = URLRequest(url: URL(string: "https://www.geocaching.com/geocache/GC1")!)
         #expect(GCWebURLSessionClient.redirect(of: request, response: answer(200, nil)) == nil)
@@ -90,6 +126,35 @@ private let signInPage = """
                                    addresses: .init(web: server.baseURL, imageCDN: server.baseURL))
         let page = try await session.text(for: GCWebParser.cachePageURL(code: "GCTEST1", web: server.baseURL))
         #expect(GCWebParser.userToken(in: page) == "TKN-REDIRECT")
+    }
+
+    /// The circle the real session ran into on the device: the page renders, sets something and points at
+    /// its own address, expecting to see it on the next call. Without carrying the cookie over, the
+    /// condition is never met and the walk goes round until it gives up.
+    @Test func aPageThatSetsACookieAndPointsAtItselfGoesThrough() async throws {
+        let server = try TinyHTTPServer { request in
+            guard request.path == "/geocache/GCTEST1" else {
+                return .init(status: 404, json: "nope", contentType: "text/html")
+            }
+            guard (request.headers["cookie"] ?? "").contains("pref=1") else {
+                return .init(status: 302, headers: ["Location": "/geocache/GCTEST1",
+                                                    "Set-Cookie": "pref=1; Path=/"])
+            }
+            return .init(json: pageWithToken, contentType: "text/html")
+        }
+        try await server.start()
+        defer { server.stop() }
+
+        let session = GCWebSession(store: GCWebMemoryCookieStore(cookie: GCWebCookie(value: "secret")),
+                                   addresses: .init(web: server.baseURL, imageCDN: server.baseURL))
+        let page = try await session.text(for: GCWebParser.cachePageURL(code: "GCTEST1", web: server.baseURL))
+        #expect(GCWebParser.userToken(in: page) == "TKN-REDIRECT")
+    }
+
+    /// `decrypt=y` is what set that circle off, and the page is not read for the hint anyway.
+    @Test func theCachePageIsAskedForWithoutDecrypt() {
+        let url = GCWebParser.cachePageURL(code: "GCTEST1", web: URL(string: "https://www.geocaching.com")!)
+        #expect(url.absoluteString == "https://www.geocaching.com/geocache/GCTEST1")
     }
 
     /// Being sent to the sign-in page is an answer, not a step: say the session is gone and stop.
@@ -184,9 +249,11 @@ private let signInPage = """
 
     // MARK: - Helper
 
-    private func answer(_ status: Int, _ location: String?) -> HTTPURLResponse {
-        HTTPURLResponse(url: URL(string: "https://www.geocaching.com/")!, statusCode: status,
-                        httpVersion: "HTTP/1.1",
-                        headerFields: location.map { ["Location": $0] } ?? [:])!
+    private func answer(_ status: Int, _ location: String?, cookies: String? = nil) -> HTTPURLResponse {
+        var fields: [String: String] = [:]
+        if let location { fields["Location"] = location }
+        if let cookies { fields["Set-Cookie"] = cookies }
+        return HTTPURLResponse(url: URL(string: "https://www.geocaching.com/")!, statusCode: status,
+                               httpVersion: "HTTP/1.1", headerFields: fields)!
     }
 }

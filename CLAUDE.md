@@ -738,8 +738,28 @@ Außerdem wirft ein Bounce die Anmeldung nicht mehr weg: `GeocachingWebAccount.h
 die Sitzung wirklich tot ist – vorher meldete die App nach jedem fehlgeschlagenen Abruf ab, und der Nutzer
 meldete sich umsonst neu an. Geprüft: 147 Tests (zwei davon prüfen jetzt, dass die Meldung den Weg nennt) und
 im Simulator gegen den Testserver (Sitzung zeigt „gspkauth, CGID“; ein Server, der eine dritte Zutat verlangt,
-führt zu „… abgelaufen – bitte neu anmelden. (/geocache/GCB157 →302 /account/signin)“). Nicht geprüft: das
-echte geocaching.com; die Ursache dort ist weiter offen.
+führt zu „… abgelaufen – bitte neu anmelden. (/geocache/GCB157 →302 /account/signin)“). Damit ließ sich die
+Ursache dann am echten Dienst ablesen (nächster Absatz).
+
+Ursache gefunden: `decrypt=y` und das weggeworfene `Set-Cookie` (seit 3.12.2026): Der Mitschnitt einer echten
+Sitzung zeigte die Schleife im Klartext – `/geocache/GCB157?decrypt=y` →301 auf die Adresse mit Namen, die
+rendert (107 kB) und mit 302 auf **sich selbst** zeigt, fünfmal, bis der Lauf aufgibt. Zwei Fehler dahinter:
+(1) `decrypt=y`, von c:geo übernommen, damit ein verschlüsselter Hinweis lesbar ankommt. Angemeldet schickt
+geocaching.com damit im Kreis (anonym antwortet dieselbe Adresse mit 200). Gebraucht wird der Parameter hier
+gar nicht: von der Cache-Seite liest `GCWebProvider` nur `userToken`, Listing-Bilder und Galeriezahl, der
+Hinweis kommt aus der GPX und wird selbst dekodiert (`ROT13.swift`). `GCWebParser.cachePageURL` hängt ihn
+nicht mehr an. (2) Der Client hat bewusst keinen Cookie-Speicher – also kam nie an, was eine Umleitungsantwort
+setzt, und eine Seite, die etwas setzt und auf sich selbst zeigt, sah es nie. `GCWebURLSessionClient.merging`
+faltet das `Set-Cookie` einer Antwort jetzt in den nächsten Schritt des Laufs (nur innerhalb eines Laufs, nur
+auf derselben Seite, nichts wird gespeichert, in der Konsole stehen nur die Namen). Welcher der beiden allein
+gereicht hätte, ist nicht ausprobiert worden – das hätte weitere Läufe mit dem Konto des Nutzers gekostet.
+Geprüft: 153 Tests in CacheboxCore (6 neue: Cookie übernehmen, neuer Wert ersetzt den alten, abgelaufenes
+Cookie fällt weg, fremder Host bekommt nichts, Cache-Adresse ohne `decrypt`, und ein Testserver, der setzt und
+auf sich selbst zeigt – ohne den Fix endet der genau wie das Gerät, sechsmal dieselbe Adresse), und einmal
+gegen das echte geocaching.com im Simulator mit dem Konto des Nutzers: Cache-Seite 301 → 200 (105 kB),
+Logbuch 200, 63 Antworten, keine einzige Fehlerzeile, Bilder laden. Der Mitschnitt bestätigt nebenbei (2) –
+die 301 setzt `gspkauth, Culture`, der nächste Schritt geht mit 12 statt 11 Cookies hinaus. Nicht geprüft:
+ob der Fehler auf dem iPhone selbst damit weg ist, iPad, VoiceOver.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
