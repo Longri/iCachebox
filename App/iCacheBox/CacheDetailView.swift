@@ -434,7 +434,7 @@ struct CacheDetailView: View {
                         }
                     }
                     Text(log.type.title).font(.caption).foregroundStyle(.secondary)
-                    Text(log.text).font(.subheadline)
+                    RichTextView(text: log.text)
                     logImages(details.logImages[log.id] ?? [])
                 }
                 .accessibilityElement(children: .contain)

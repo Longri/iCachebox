@@ -269,6 +269,14 @@ Die Logs zeigen danach auch, wie viele Funde die Loggerin hat und ob sie einen F
 (gelber Stern). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der
 GPX-Datei wirft iCacheBox nicht weg.
 
+Geschrieben werden Logs auf geocaching.com in einem kleinen Editor, und was dabei herauskommt, ist HTML.
+iCacheBox zeigt es so, wie es gemeint war: Absätze und Zeilenumbrüche, **fett**, *kursiv*, unterstrichen,
+durchgestrichen, Aufzählungen, Zitate und Links – und auch Farben und Schriftgrößen, wenn jemand sie gesetzt
+hat. Eine Farbe, die sich vom Hintergrund kaum abheben würde, wird dabei so weit aufgehellt oder abgedunkelt,
+dass du den Text lesen kannst; im Dunkelmodus bleibt also auch ein schwarz geschriebenes Log sichtbar. Ein
+Bild mitten im Logtext wird nicht geladen, sondern als antippbarer Hinweis gezeigt – die Bilder *zum* Log
+stehen ohnehin darunter.
+
 #### Bilder ansehen
 
 ![Ein Bild in der Galerie](bilder/bild.png)

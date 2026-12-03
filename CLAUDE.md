@@ -32,7 +32,12 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Fokus-Sprung `setNextFocus`/`focusStartLon`), `UTM.swift` (eigene Krüger-Reihe, Zonen/Bänder wie Cachebox
     `UTMConvert`), `CoordinateParser.swift` (`Coordinate(parsing:)` für Einfügen, wie `Coordinate.parseCoordinate`),
     `HeadingDamper.swift` (glättet Kompass-/Kursrichtungen für die ausgerichtete Karte; nicht in Cachebox),
-    `ROT13.swift` (`rot13`/`String.rot13` wie Cachebox `UnitFormatter.Rot13`, für den Hinweis-Dialog)
+    `ROT13.swift` (`rot13`/`String.rot13` wie Cachebox `UnitFormatter.Rot13`, für den Hinweis-Dialog),
+    `HTMLText.swift` (liest das HTML der Logtexte ohne WebView: `HTMLText.blocks` gibt Blöcke – Absatz,
+    Überschrift, Listenpunkt, Zitat, `<pre>`, Linie – aus `HTMLRun`s mit `HTMLStyle` (fett, kursiv,
+    unterstrichen, durchgestrichen, Monospace, Größe, Farbe, Hintergrund, Link); `HTMLColor` kennt
+    `#rgb`/`rgb()`/CSS-Namen, Luminanz, Kontrast und `readable(on:)`; Text ohne Markup kommt unverändert
+    zurück (`looksLikeMarkup`); nicht in Cachebox)
   - `Geocaching/` – Anmeldung an der Geocaching-API (OAuth 2.0 mit PKCE, RFC 7636): `GeocachingOAuth.swift`
     (Autorisierungs-URL, Callback lesen, Token- und Refresh-Anfrage, Antwort auswerten – alles ohne Netz und
     damit testbar), `GeocachingTokenStore.swift` (`GeocachingTokens`, Schlüsselbund, Speicher für Tests),
@@ -129,7 +134,8 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
   - Caches: `CacheListModel.swift` (Listen in `Documents/Lists`, Sortierung, Filter, Import), `CacheListView.swift`,
     `CacheListsView.swift`, `CacheFilterView.swift`, `ImportView.swift`, `CacheDetailView.swift`, `HintView.swift`
     (Hinweis-Dialog wie Cachebox `ShowHint`/`Hint`: ROT13 verschlüsselt, Knopf dekodiert), `HTMLView.swift`
-    (WKWebView ohne JavaScript), `LocationModel.swift`, `CachePresentation.swift` (Cachetyp-/Wegpunkt-Icons
+    (WKWebView ohne JavaScript), `RichTextView.swift` (zeichnet `HTMLText`-Blöcke als `Text`/`AttributedString`,
+    `RichTextCache` liest jeden Logtext nur einmal), `LocationModel.swift`, `CachePresentation.swift` (Cachetyp-/Wegpunkt-Icons
     aus Cachebox, `Assets.xcassets/Cachebox`, Namen wie die Sprites dort; Rechte noch ungeklärt, siehe UI-KONZEPT.md),
     `CacheAttributes.swift` (Attribut-Icons wie Cachebox `DescriptionViewControl`: zutreffende zuerst, dann nicht
     zutreffende, Tipp zeigt Text; `Assets.xcassets/Attributes` = `att_<Cachebox-Ordinal>_1/_0`, GC 71/72 → 68/71;
@@ -760,6 +766,33 @@ gegen das echte geocaching.com im Simulator mit dem Konto des Nutzers: Cache-Sei
 Logbuch 200, 63 Antworten, keine einzige Fehlerzeile, Bilder laden. Der Mitschnitt bestätigt nebenbei (2) –
 die 301 setzt `gspkauth, Culture`, der nächste Schritt geht mit 12 statt 11 Cookies hinaus. Nicht geprüft:
 ob der Fehler auf dem iPhone selbst damit weg ist, iPad, VoiceOver.
+
+HTML in den Logtexten (seit 3.12.2026, nicht in Cachebox): Auf dem Gerät standen in den Logs die rohen Tags
+(„<p>Gefunden! …</p>“). Die offizielle API gibt Logtexte als Klartext heraus – deshalb zeigt Cachebox sie in
+einem schlichten `EditTextField` –, die Logbuch-Seite dagegen liefert HTML, so wie der Browser es bekommt.
+Jetzt liest `HTMLText` (CacheboxCore) die Tags und `RichTextView` zeichnet sie: Absätze und `<br>`, fett,
+kursiv, unterstrichen, durchgestrichen, Monospace, Größen (`<font size>`, `font-size` in px/pt/em/%),
+Farben und Hintergrundfarben (`<font color>`, `style="color: …"`, `#rgb`, `rgb()`, CSS-Namen), Links
+(relative Adressen auf geocaching.com ergänzt), Listen mit Punkt bzw. Nummer, Zitate, `<hr>`, `<img>` als
+antippbarer Hinweis („Bild“ oder sein `alt`), benannte und numerische Entities. Kein WebView je Log: 35
+`WKWebView` in einer Liste wären viel zu schwer, deshalb `Text` mit `AttributedString`; die Beschreibung
+bleibt beim WebView (`HTMLView`), die kann Bilder und Tabellen. Eine Farbe aus dem Log wird gegen den
+Untergrund geprüft und nur so weit aufgehellt bzw. abgedunkelt, bis sie sich abhebt (`HTMLColor.readable`,
+Kontrast 3,5 nach WCAG): Schwarz, das auf der weißen Seite von geocaching.com gut aussieht, bliebe im
+Dunkelmodus sonst unsichtbar; steht der Text auf einer eigenen Hintergrundfarbe, gilt die als Untergrund.
+Abweichungen: Cachebox kennt das Problem nicht (Klartext aus der API) und hat deshalb auch keine Vorlage;
+Text ohne jedes Markup geht unangetastet durch, mit seinen eigenen Zeilenumbrüchen, und ein Text mit nur
+Inline-Tags behält sie ebenfalls (erst `<p>`/`<br>`/`<li>` schalten auf HTML-Regeln, wo ein Umbruch im
+Quelltext nur Leerraum ist); Bilder im Logtext werden nicht geladen, sondern als Link gezeigt (die Bilder
+*zum* Log kommen ohnehin aus dem Logbuch); Tabellen werden zu Absätzen mit Abstand statt zu Spalten;
+`<script>`, `<style>` und Kommentare fallen weg; die Schriftgröße ist auf das Halbe bis Dreifache begrenzt,
+damit ein Log die Zeile nicht sprengt. Geprüft: 18 Tests in CacheboxCore (Absätze, `<br>`, die üblichen
+Tags, Farben in allen Schreibweisen, Größen, Links, `<img>`, Listen, Überschriften, Zitat, Linie, Entities,
+kaputtes Markup, `<script>`, Klartext bleibt Klartext, „5 < 6“ ist kein Tag, `readable` hebt ab und lässt
+Gutes in Ruhe) und im Simulator an sechs eigens in die Liste geschriebenen Logs (Absätze, Zeilenumbrüche,
+Farben samt Schwarz und gelbem Hintergrund, Größen, Listen/Zitat/Linie/Link, Klartext) in Hell und Dunkel.
+Nicht geprüft: echte Logs von geocaching.com (dafür müsste wieder das Konto des Nutzers laufen), sehr lange
+Logs mit vielen Tags, verschachtelte Listen, iPad, VoiceOver, echtes Gerät.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
