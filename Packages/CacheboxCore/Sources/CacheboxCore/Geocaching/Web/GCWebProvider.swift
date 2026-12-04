@@ -1,9 +1,11 @@
 import Foundation
 
-/// Fetches logs and images of one cache from the web pages of geocaching.com.
+/// Fetches logs and images of one cache from the web pages of geocaching.com, and posts the user's own
+/// logs there.
 ///
-/// Reading only. Writing functions (posting a log, trackables) are not part of this and are not planned
-/// here (connector document, section 4.5).
+/// Reading was the first part (connector document, section 4.5 called writing a separate step); posting a
+/// log came later and sits at the bottom of this file. Nothing writes anything to the user's account
+/// unless the user asked for it by name.
 public actor GCWebProvider {
     public let session: GCWebSession
 
@@ -126,5 +128,58 @@ extension GCWebProvider {
         try? FileManager.default.removeItem(at: file)
         try data.write(to: file, options: .atomic)
         return file
+    }
+}
+
+// MARK: - Writing a log
+
+extension GCWebProvider {
+    /// Which log types geocaching.com takes for this cache right now (c:geo `GCLoggingManager`
+    /// reads them off the log page). One request; an empty answer means the page did not say, and the
+    /// caller falls back to what the cache type suggests.
+    public func availableLogTypes(cacheCode: String) async throws -> [LogType] {
+        let page = try await session.text(for: GCWebLog.logPageURL(cacheCode: cacheCode,
+                                                                   web: session.addresses.web))
+        return GCWebLog.availableLogTypes(in: page)
+    }
+
+    /// Posts one log and answers with its `GL…` code.
+    ///
+    /// Two requests: the CSRF token, then the log itself. Nothing is repeated on its own - a log that
+    /// may or may not have arrived must not be sent twice (connector document, section 6).
+    public func createLog(_ post: GCWebLog.Post) async throws -> GCWebLog.Posted {
+        guard !post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw GCWebError.logIncomplete("Das Log hat noch keinen Text.")
+        }
+        let web = session.addresses.web
+        let tokenData = try await session.authorizedData(for: GCWebLog.csrfURL(web: web))
+        guard let csrf = GCWebLog.csrfToken(tokenData) else {
+            throw GCWebError.parserChanged("kein CSRF-Token")
+        }
+        let body = try GCWebLog.createLogBody(post)
+        let answer = try await session.authorizedData(for: GCWebLog.createLogURL(web: web), method: "POST",
+                                                      body: body, contentType: "application/json",
+                                                      headers: ["CSRF-Token": csrf])
+        return try GCWebLog.posted(answer)
+    }
+
+    /// Posts a draft as a log and answers with the draft, marked as uploaded.
+    ///
+    /// `isPremiumMember` decides whether the favourite point is sent at all: the website leaves the field
+    /// out for basic accounts, and so does c:geo.
+    public func upload(_ draft: LogDraft, isPremiumMember: Bool) async throws -> LogDraft {
+        guard draft.isGeocachingCom else {
+            throw GCWebError.logIncomplete("\(draft.cacheCode) ist kein Cache von geocaching.com.")
+        }
+        let post = GCWebLog.Post(cacheCode: draft.cacheCode, type: draft.type, date: draft.date,
+                                 text: draft.text,
+                                 usedFavoritePoint: isPremiumMember ? draft.usedFavoritePoint : nil)
+        let posted = try await createLog(post)
+        var uploaded = draft
+        uploaded.isUploaded = true
+        uploaded.uploadedAt = Date()
+        uploaded.logReference = posted.referenceCode
+        uploaded.usedFavoritePoint = posted.usedFavoritePoint
+        return uploaded
     }
 }

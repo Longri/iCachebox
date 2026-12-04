@@ -14,7 +14,7 @@ Unten sitzen wie in Cachebox fünf Knöpfe. Jeder gehört zu einem Bereich mit m
 | **Cacheliste** (Stapel) | Die Caches der geöffneten Liste, sortiert nach Entfernung; Import und Listen. Außerdem **Teilen** des gewählten Caches. |
 | **Cache** (Dose) | Alles zum gewählten Cache: **Beschreibung**, **Wegpunkte**, **Logs**, **Spoiler**, dazu **Hinweis**, **Notizen** und **Im Browser öffnen**. |
 | **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
-| **Werkzeuge** (Schraubenschlüssel) | **Entwürfe** für Logs (noch im Aufbau), später Solver, Foto und Sprachnotiz. |
+| **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, später Solver, Foto und Sprachnotiz. |
 | **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
 
 Der gewählte Cache steht oben als Leiste über jeder Ansicht. Ziehst du sie herunter, erscheinen darüber die
@@ -228,6 +228,7 @@ Mit der Leiste machst du Folgendes:
 - **Lange drücken** bietet **Details** und **Auf der Karte**.
 - **Herunterziehen** zeigt darüber die **Zusatzknöpfe** für den schnellen Griff, wie in der Grundeinstellung von
   Cachebox: Wegpunkte, Hinweis, Spoiler, Schnell-Entwurf, automatisch sortieren, Notizen, Logs und Solver.
+  Der **Schnell-Entwurf** legt mit einem Tipp ein Log an (siehe „Logs schreiben und hochladen“).
   Ausgegraute Knöpfe gibt es noch nicht; der Hinweis ist grau, wenn der Cache keinen hat.
 - **Weiter herunterziehen** klappt unter den Zusatzknöpfen alles Wichtige zum Cache auf: Owner und Versteckdatum,
   Koordinaten, GC-Code, wann er zuletzt gefunden wurde, Größe, Schwierigkeit und Gelände, Trackables,
@@ -453,6 +454,69 @@ der Dose stehst und die Koordinaten festhalten willst. Oben stehen die Zahl der 
 darunter die gemittelte Koordinate; die Zeichnung zeigt, wie stark die Messungen streuen (die Kreise sind 2 und
 4 Meter). Wie in Cachebox verwirft iCacheBox nach jeder zehnten Messung Ausreißer, die mehr als drei Meter vom
 Mittelwert abweichen. Leg das iPhone hin, warte, bis sich die Koordinate beruhigt, und tippe dann **OK**.
+
+## Logs schreiben und hochladen
+
+![Log schreiben](bilder/log.png)
+
+Einen Cache gefunden? Dann schreib dein Log gleich unterwegs – mit oder ohne Netz.
+
+Wähl den Cache und öffne das Menü des **Werkzeuge**-Knopfs. Oben stehen die Logtypen: **Gefunden**,
+**Nicht gefunden**, **Wartung nötig** und **Notiz**. Gehört der Cache dir selbst, kommen **Aktiviert**,
+**Deaktiviert** und **Wartung durchgeführt** dazu.
+
+Im Dialog stellst du ein:
+
+- den **Typ** – du kannst ihn hier noch ändern,
+- das **Datum** – vorgegeben ist heute,
+- die **Fundzahl**: Bei einem Cache, den du noch nicht gefunden hattest, zählt iCacheBox eins hoch und
+  schreibt „#12 - Found it!“ vor dein Log, wie Cachebox. Mit **−** und **+** stellst du die Zahl gerade,
+  wenn sie nicht stimmt; auf **ohne** steht sie, wenn gar keine Nummer vor dem Log stehen soll.
+- den **Favoritenpunkt** – nur, wenn dein Konto Premium ist,
+- den **Logtext**.
+
+Unten hast du die Wahl:
+
+- **Speichern** legt das Log als **Entwurf** ab. Es bleibt auf dem iPhone, bis du es hochlädst – genau
+  richtig, wenn du im Wald kein Netz hast.
+- **Hochladen** speichert es und schickt es gleich zu geocaching.com.
+
+Ein **Gefunden**-Log markiert den Cache in der Liste als gefunden, auch wenn es noch als Entwurf liegt.
+Löschst du den Entwurf wieder, nimmt iCacheBox den Fund zurück.
+
+### Schnell-Entwurf
+
+Zieh die Leiste des gewählten Caches herunter und tippe auf den Knopf mit dem Smiley. Ein Tipp auf
+**Gefunden** oder **Nicht gefunden** legt den Entwurf ohne Text an – der Moment an der Dose ist kurz, den
+Text schreibst du später.
+
+### Die Entwürfe
+
+![Entwürfe](bilder/entwuerfe.png)
+
+Im Menü des Werkzeuge-Knopfs steht **Entwürfe**. Die Liste zeigt jeden Entwurf mit Typ-Symbol, Cache, Datum
+und Text. Rechts steht, woran du bist:
+
+- eine **Uhr**: wartet noch,
+- eine **Wolke mit Haken**: ist hochgeladen,
+- ein **rotes Herz**: mit Favoritenpunkt.
+
+Ein Tipp auf die Zeile öffnet ihr Menü – **Bearbeiten**, **Hochladen**, **Als (nicht) hochgeladen
+markieren**, **Log im Browser öffnen**, **Cache wählen** und **Löschen**.
+
+Über **⋯** oben rechts lädst du mit **Logs hochladen** alle wartenden auf einmal hoch, ältestes zuerst.
+Geht dabei etwas schief – abgelaufene Anmeldung, kein Netz –, hält der Lauf an und sagt, woran es lag;
+was schon durch ist, bleibt hochgeladen.
+
+Dafür muss **Pocket Queries, Logs und Bilder** in den Einstellungen an und dein Konto angemeldet sein
+(siehe „Dein geocaching.com-Konto“). Ein Log ohne Text nimmt geocaching.com nicht an; iCacheBox sagt dir
+das, bevor es überhaupt losschickt.
+
+### Ohne Konto: als Datei exportieren
+
+**Als Datei exportieren …** schreibt alle wartenden Entwürfe in eine `geocache_visits.txt` – das Format, das
+Garmin-Geräte schreiben und das geocaching.com unter **Drafts › Upload** selbst einliest. Du kannst die
+Datei teilen, in Dateien sichern oder dir selbst schicken und deine Logs dann am Rechner hochladen.
 
 ## Offline-Karten
 
@@ -735,8 +799,9 @@ Im Vergleich zu Cachebox für Android fehlen noch: die Geocaching-API selbst (Ca
 Pocket Queries sowie Beschreibung, Hinweis, Wegpunkte, Logs und Bilder einzelner Caches holt iCacheBox
 stattdessen über die Webseite – siehe „Caches um einen Punkt herunterladen“ und „Logs und Bilder von
 geocaching.com laden“; eine ganze Liste auf einmal aktualisieren geht damit noch nicht, und ob ein Cache
-inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP, Lock und Car, Feldnotizen hochladen, Solver,
-Tracks, Trackables, Foto, Video und Sprachnotiz, Schnell-Entwurf und automatisches Sortieren sowie eine
-eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
+inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP,
+Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
+fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Bilder und Trackables zum Log, Solver,
+Tracks, Trackables, Foto, Video und Sprachnotiz sowie eine eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.

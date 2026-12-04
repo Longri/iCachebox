@@ -30,6 +30,11 @@ public enum GCWebError: Error, LocalizedError, Equatable {
     /// The page or the JSON is not shaped as expected any more - stop instead of storing rubbish
     /// (connector document, "Bei Strukturänderungen Parser kontrolliert fehlschlagen lassen").
     case parserChanged(String)
+    /// geocaching.com took the log but would not write it (empty text, a type the cache does not take,
+    /// no favourite points left). The sentence is the server's own.
+    case logRefused(String)
+    /// The app's own check stopped the log before it went out - nothing was sent to geocaching.com.
+    case logIncomplete(String)
     /// The server kept pointing at the next page; the addresses it ran through, in order.
     case redirectLoop([String])
     case network(String)
@@ -60,6 +65,10 @@ public enum GCWebError: Error, LocalizedError, Equatable {
             "geocaching.com antwortet mit Fehler \(status)."
         case .parserChanged(let what):
             "geocaching.com hat die Seite geändert (\(what)) – die Funktion ist bis zu einem Update aus."
+        case .logRefused(let message):
+            "geocaching.com hat das Log abgelehnt: \(message)"
+        case .logIncomplete(let message):
+            message
         case .redirectLoop(let addresses):
             "geocaching.com leitet die Anfrage immer weiter (\(Self.shortened(addresses))). "
                 + "Bitte neu anmelden; bleibt es dabei, hat sich die Seite geändert."
@@ -331,12 +340,18 @@ public actor GCWebSession {
     /// Those addresses do not go by the cookie alone: they want the short-lived token that
     /// `/account/oauth/token` hands to a signed-in visitor (c:geo `GCAuthAPI`). The token is kept until
     /// shortly before it runs out; a 401 means it is spent after all, and exactly one new one is fetched.
-    public func authorizedData(for url: URL) async throws -> Data {
+    public func authorizedData(for url: URL, method: String = "GET", body: Data? = nil,
+                               contentType: String? = nil,
+                               headers: [String: String] = [:]) async throws -> Data {
         do {
-            return try await data(for: url, bearer: try await token())
+            return try await data(for: url, bearer: try await token(), method: method, body: body,
+                                  contentType: contentType, headers: headers)
         } catch let error as GCWebError where error.isSessionExpired {
+            // the short-lived token is spent: exactly one new one, then the request once more. A request
+            // the server turned down this way changed nothing, so repeating it writes nothing twice.
             bearer = nil
-            return try await data(for: url, bearer: try await token())
+            return try await data(for: url, bearer: try await token(), method: method, body: body,
+                                  contentType: contentType, headers: headers)
         }
     }
 
@@ -350,14 +365,21 @@ public actor GCWebSession {
         return token.header
     }
 
-    private func data(for url: URL, bearer: String?) async throws -> Data {
+    private func data(for url: URL, bearer: String?, method: String = "GET", body: Data? = nil,
+                      contentType: String? = nil, headers: [String: String] = [:]) async throws -> Data {
         var request = URLRequest(url: url)
+        request.httpMethod = method
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(try currentCookie().header, forHTTPHeaderField: "Cookie")
         if let bearer {
             request.setValue(bearer, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
         }
+        if let body {
+            request.httpBody = body
+            request.setValue(contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
+        }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         let (data, response): (Data, HTTPURLResponse)
         do {
             (data, response) = try await http.send(request)

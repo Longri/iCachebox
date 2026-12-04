@@ -13,6 +13,9 @@ struct MenuEntry: Identifiable {
     var id: String
     var title: String
     var systemImage: String?
+    /// Name of a sprite in the asset catalogue, where Cachebox shows one of its own icons (the log types of
+    /// the draft menu). Drawn in place of `systemImage`.
+    var image: String?
     var kind: Kind
     var isDisabled = false
     /// Checkmark of a checkable entry (Cachebox `addCheckableMenuItem`); nil if the entry cannot be checked.
@@ -29,13 +32,15 @@ struct MenuEntry: Identifiable {
     /// From which "Funktionsumfang" on the entry is shown (Mehr › Einstellungen).
     var level: FeatureLevel = .standard
 
-    init(_ title: String, systemImage: String? = nil, id: String? = nil, isDisabled: Bool = false,
+    init(_ title: String, systemImage: String? = nil, image: String? = nil, id: String? = nil,
+         isDisabled: Bool = false,
          isChecked: Bool? = nil, role: ButtonRole? = nil, gesture: SwipeDirection? = nil,
          keepsMenuOpen: Bool = false, runsImmediately: Bool = false, level: FeatureLevel = .standard,
          action: @escaping () -> Void) {
         self.id = id ?? title
         self.title = title
         self.systemImage = systemImage
+        self.image = image
         self.kind = .action(action)
         self.isDisabled = isDisabled
         self.isChecked = isChecked
@@ -273,7 +278,13 @@ struct CacheboxMenu: View {
                     .frame(width: 18)
                     .accessibilityHidden(true)
             }
-            if let symbol = entry.systemImage {
+            if let sprite = entry.image {
+                Image(sprite)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+            } else if let symbol = entry.systemImage {
                 Image(systemName: symbol)
                     .frame(width: 24)
                     .accessibilityHidden(true)

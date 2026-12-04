@@ -139,7 +139,7 @@ enum MainView: Hashable {
 enum MainAction: Hashable {
     case show(MainView)
     case parking, trackables, share
-    case hint, notes, browser
+    case hint, notes, browser, quickDraft
     case navigate, tracks, mapDownload
     case solver, solver2, photo, video, voiceNote
     case settings, help, torch
@@ -153,6 +153,7 @@ enum MainAction: Hashable {
         case .hint: "Hinweis"
         case .notes: "Notizen"
         case .browser: "Im Browser öffnen"
+        case .quickDraft: "Schnell-Entwurf"
         case .navigate: "Navigieren"
         case .tracks: "Tracks"
         case .mapDownload: "Karten und Themes"
@@ -173,7 +174,9 @@ enum MainAction: Hashable {
     var level: FeatureLevel {
         switch self {
         // "Parkplatz" is an everyday function (finding the car again), so it stays in every level
-        case .show, .share, .hint, .notes, .navigate, .mapDownload, .parking, .settings, .help, .torch: .standard
+        // writing a log is one of the everyday functions, so it is in every level
+        case .show, .share, .hint, .notes, .navigate, .mapDownload, .parking, .settings, .help, .torch,
+             .quickDraft: .standard
         case .browser, .trackables, .tracks: .advanced
         case .solver, .solver2, .photo, .video, .voiceNote: .expert
         }
@@ -188,6 +191,7 @@ enum MainAction: Hashable {
         case .hint: "lightbulb"
         case .notes: "note.text"
         case .browser: "safari"
+        case .quickDraft: "square.and.pencil"
         case .navigate: "arrow.triangle.turn.up.right.diamond"
         case .tracks: "point.topleft.down.to.point.bottomright.curvepath"
         case .mapDownload: "square.and.arrow.down"

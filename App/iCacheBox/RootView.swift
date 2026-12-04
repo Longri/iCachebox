@@ -129,6 +129,30 @@ private struct MainScreen: View {
         } message: {
             Text(state.waypointError ?? "")
         }
+        // writing a log (Cachebox `EditDraft`), reachable from every view through the Werkzeuge button
+        .sheet(item: $app.logEditor) { request in
+            LogEditor(request: request, canPost: state.canUploadDrafts && request.draft.isGeocachingCom,
+                      canUseFavoritePoint: state.web.isPremiumMember) { draft, mode in
+                Task { await state.saveDraft(draft, mode: mode, isNew: request.isNew) }
+            }
+        }
+        // the quick button of the slider (Cachebox `ShowQuickDraft`): write the log without opening the editor
+        .confirmationDialog("Schnell-Entwurf", isPresented: Binding(
+            get: { state.quickDraftRequest != nil },
+            set: { if !$0 { state.quickDraftRequest = nil } }), presenting: state.quickDraftRequest) { request in
+            ForEach(request.types, id: \.self) { type in
+                Button(type.title) { state.quickDraft(type: type) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { request in
+            Text(request.cacheName)
+        }
+        .alert("Alle Entwürfe löschen", isPresented: $app.deleteAllDrafts) {
+            Button("Löschen", role: .destructive) { Task { await state.drafts.deleteAll() } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Willst du wirklich alle Entwürfe löschen? Nicht hochgeladene Logs sind dann weg.")
+        }
         // "Mein Parkplatz" of the list and the "Sonstiges" button (Cachebox `ParkingMenu`)
         .sheet(isPresented: $app.showParking) {
             ParkingView()

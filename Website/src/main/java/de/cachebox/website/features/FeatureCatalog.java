@@ -86,12 +86,14 @@ public final class FeatureCatalog {
                     new Feature("navigation-14", "Benachrichtigung bei Annäherung an den Cache, Entfernung einstellbar", true))),
             new Section("fieldnoteListIcon.png", "Loggen unterwegs",
                     "Funde, DNFs und Notizen als Entwurf festhalten und später in Ruhe hochladen.", List.of(
-                    new Feature("loggen-01", "Log-Entwürfe anlegen: Gefunden, Nicht gefunden, Notiz, Wartung, Event, Webcam", false),
-                    new Feature("loggen-02", "Owner-Logs: aktivieren, deaktivieren, Wartung durchgeführt", false),
-                    new Feature("loggen-03", "Schnell-Entwurf mit einem Tipp", false),
-                    new Feature("loggen-04", "Entwürfe bearbeiten, Textvorlagen mit Platzhaltern", false),
-                    new Feature("loggen-05", "Entwürfe als Feldnotiz oder direkt als Log hochladen, Logbild hochladen", false),
-                    new Feature("loggen-06", "Entwürfe als hochgeladen markieren und löschen", false))),
+                    new Feature("loggen-01", "Log-Entwürfe anlegen: Gefunden, Nicht gefunden, Notiz, Wartung, Event, Webcam", true),
+                    new Feature("loggen-02", "Owner-Logs: aktivieren, deaktivieren, Wartung durchgeführt", true),
+                    new Feature("loggen-03", "Schnell-Entwurf mit einem Tipp", true),
+                    new Feature("loggen-04", "Entwürfe bearbeiten", true),
+                    new Feature("loggen-05", "Logs hochladen oder als Feldnotiz-Datei exportieren", true),
+                    new Feature("loggen-06", "Entwürfe als hochgeladen markieren und löschen", true),
+                    new Feature("loggen-07", "Textvorlagen mit Platzhaltern", false),
+                    new Feature("loggen-08", "Bilder und Trackables zum Log hochladen", false))),
             new Section("dayGcLiveIcon.png", "Geocaching Live",
                     "Caches über die offizielle Geocaching-API laden und aktuell halten. Für iOS gibt es keinen "
                             + "API-Schlüssel; abgehakt ist deshalb, was iCachebox über die Seiten der Webseite "

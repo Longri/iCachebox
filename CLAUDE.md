@@ -930,6 +930,52 @@ geocaching.com (dafür müsste das Konto des Nutzers laufen – die Marken des O
 gegen erfundene Fixtures belegt), eine Liste mit mehreren tausend Caches (Dauer, Akku), Verhalten bei
 Ratelimit und Netzabriss unterwegs, iPad, VoiceOver, echtes Gerät.
 
+Log schreiben, speichern und hochladen (seit 4.12.2026, Ablauf wie Cachebox, Upload wie c:geo): Das Menü des
+Werkzeug-Knopfs (und ⋯ in der Entwurfsliste) bietet für den gewählten Cache die Logtypen an – Gefunden,
+Nicht gefunden, Wartung nötig, Notiz, dazu Aktiviert/Deaktiviert/Wartung durchgeführt, wenn der Cache dem
+angemeldeten Konto gehört (Cachebox `EditDraft`, Owner-Logtypen). Der Editor (`LogEditor.swift`) ist der
+Tagesskin-Dialog mit Typ, Datum, Fundzahl, Favoritenpunkt (nur Premium) und Logtext; unten stehen wie in
+Cachebox **Speichern** (bleibt als Entwurf liegen) und **Hochladen** (speichert und schickt gleich los) –
+Cachebox heißt das `OK` / `GCLog`. Der Schnell-Entwurf (Zusatzknopf im Slider, Cachebox `ShowQuickDraft`)
+legt mit einem Tipp „Gefunden“ oder „Nicht gefunden“ ohne Text an. Die Entwürfe liegen in einer eigenen
+Datenbank (`Documents/Drafts.db3`, `DraftDatabase.swift`, Schema 1 – Cachebox hat dafür ebenfalls eine
+eigene Datei, Tabelle `Fieldnotes`) und überleben alles; die Liste (`LogDraftsView.swift`) zeigt Typ-Icon,
+Uhr (wartet) bzw. Wolke (hochgeladen), Herz beim Favoritenpunkt, Cache, Datum und Text, das Zeilenmenü
+bietet Bearbeiten, Hochladen, Als (nicht) hochgeladen markieren, Log im Browser öffnen, Cache wählen,
+Löschen. Ein Fund zählt wie in Cachebox: die Fundzahl des neuen Logs ist `drafts.foundCount + 1`, solange
+der Cache noch nicht gefunden ist, der Cache wird beim Speichern als gefunden markiert und beim Löschen des
+Entwurfs wieder zurückgesetzt.
+Hochgeladen wird über dieselbe Sitzung wie Logs, Bilder und Pocket Queries: `GET /api/auth/csrf` holt das
+Token, dann geht `POST /api/live/v1/trpc/web.logs.createGeocacheLog?batch=1` mit `CSRF-Token`-Kopf und dem
+tRPC-Rumpf hinaus, die Antwort nennt den `logReferenceCode` (`GL…`); Endpunkte, Parameter und die Logtyp-IDs
+aus c:geo `GCLogAPI`/`GCWebAPI` (Apache-2.0, Commit `5c2242e`; kein Code übernommen). Das gepostete Log wird
+gleich in die Listendatenbank geschrieben (`mergeLogs`), steht also sofort beim Cache. Abweichungen:
+Cachebox lädt über die offizielle API (`POST /v1/logs`, mit Schlüssel) und kennt den Umweg über die Webseite
+nicht; **Entwürfe selbst lassen sich nicht hochladen** – Cachebox benutzt dafür `POST /v1/logdrafts`, die
+Webseite hat nichts Entsprechendes und c:geo auch nicht, deshalb gibt es stattdessen „Als Datei exportieren“
+(`geocache_visits.txt` mit BOM im Garmin-Format wie Cachebox `createGeoCacheVisits`, das geocaching.com
+unter „Drafts › Upload“ selbst einliest). Weiter: das Datum geht als **12:00 UTC des gewählten Tages**
+hinaus, damit ein spät abends geschriebenes Log nicht auf den Vortag rutscht (Cachebox und c:geo schicken
+die Ortszeit); der Favoritenpunkt wird nur für Premium-Konten mitgeschickt (wie c:geo); kein Loggen von
+Trackables, keine Bilder zum Log (die Endpunkte stehen als Kommentar in `GCWebLog.swift`), kein
+Logtyp-Abgleich mit der Seite vor dem Senden (`availableLogTypes` ist gebaut, der Editor nimmt die Liste
+aus `LogType.userTypes`), kein Hintergrundlauf; ein Log ohne Text wird schon in der App abgewiesen
+(`GCWebError.logIncomplete`, es geht keine Anfrage hinaus), geocaching.com nähme es ohnehin nicht an.
+Geprüft: 252 Tests im Paket, darunter 34 neue (Logtyp-IDs hin und zurück, Datum 12:00 UTC auch bei Morgen-
+und Abend-Eingabe, Rumpf im Batch-Wrapper, Basic-Konto ohne `usedFavoritePoint`, CSRF-Parser, Logtypen von
+der Seite, Antwort mit `GL…`, abgelehntes Log, Antwort anderer Form stoppt, Entwurfs-Datenbank mit Anlegen/
+Ändern/Löschen/Markieren, Feldnotiz-Zeile mit Anführungszeichen, dazu der ganze Weg über echtes HTTP gegen
+`TinyHTTPServer` mit Cookie-, Bearer- und CSRF-Prüfung), und im Simulator der ganze Weg gegen einen lokalen
+Testserver statt geocaching.com: Log schreiben und nur speichern (keine einzige Anfrage), aus dem Zeilenmenü
+hochladen („Log für GCB157 hochgeladen“, Uhr wird Wolke, Log steht beim Cache mit `GL01001`),
+Schnell-Entwurf aus dem Slider (Fundzahl #1, Cache wird gefunden, Zähler auf 1), leerer Entwurf wird vor der
+Anfrage abgewiesen, Bearbeiten mit Text und Favoritenpunkt, „Logs hochladen“ (`usedFavoritePoint` kommt als
+`true` an), als nicht hochgeladen markieren, Export als `geocache_visits.txt` (BOM, eine Zeile, nur die
+wartenden). Nicht geprüft: das echte geocaching.com (dafür müsste das Konto des Nutzers ein Log schreiben –
+das ist nicht geschehen, die Endpunkte sind also nur gegen den Testserver belegt), ein abgelehntes Log am
+echten Dienst (schon geloggt, Typ nicht erlaubt, keine Favoritenpunkte mehr), Event- und Webcam-Caches,
+sehr lange Logtexte, iPad, VoiceOver, echtes Gerät.
+
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
 Nachtmodus, Kachel-Cache auf Platte, Pixel-Vergleich gegen Java-AWT-Rendering, SVG `<use>`/Gradienten/`<pattern>` (betrifft z. B.

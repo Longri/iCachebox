@@ -26,6 +26,7 @@ extension AppState {
         // Cachebox `ShowParkingMenu.getEnabled`: always open; the dialog itself greys out what is not possible
         case .parking: true
         // not built yet
+        case .quickDraft: selectedCache != nil
         case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: false
         }
     }
@@ -42,6 +43,7 @@ extension AppState {
         case .mapDownload: showMapDownload = true
         case .torch: isTorchOn = Torch.set(!isTorchOn)
         case .parking: showParking = true
+        case .quickDraft: showQuickDraft()
         case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: break
         }
     }
@@ -267,18 +269,6 @@ extension AppState {
     }
 
     /// Cachebox `ShowDrafts.getContextMenu`; drafts are not built yet.
-    var draftEntries: [MenuEntry] {
-        // TODO: Entwürfe anlegen und hochladen (Geocaching-API: logdrafts)
-        [
-            MenuEntry("Gefunden", systemImage: "face.smiling", isDisabled: true) {},
-            MenuEntry("Nicht gefunden", systemImage: "questionmark.circle", isDisabled: true) {},
-            MenuEntry("Notiz", systemImage: "note.text", isDisabled: true) {},
-            MenuEntry("Wartung nötig", systemImage: "wrench.adjustable", isDisabled: true) {},
-            .divider("upload"),
-            MenuEntry("Entwürfe hochladen", systemImage: "square.and.arrow.up", isDisabled: true) {},
-        ]
-    }
-
     // MARK: - Helpers
 
     /// The loaded details, if they belong to the selected cache.

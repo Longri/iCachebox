@@ -94,6 +94,8 @@ final class AppState {
     let approach = ApproachNotifier()
     /// Where the car stands (Cachebox `ParkingMenu`, settings `ParkingLatitude`/`ParkingLongitude`).
     let parking = ParkingPlace()
+    /// The logs the user wrote, until they go to geocaching.com (Cachebox `Drafts`).
+    let drafts = LogDraftModel()
     /// The parking place is the navigation target (Cachebox selects its pseudo cache "CBPark" instead).
     private(set) var targetsParking = false
     /// "Parkplatz" of the list and the "Sonstiges" button opens the dialog (Cachebox `ParkingMenu`).
@@ -112,6 +114,12 @@ final class AppState {
     var waypointToDelete: Waypoint?
     /// A waypoint could not be created or saved.
     var waypointError: String?
+    /// The log the `LogEditor` is open for (Cachebox `EditDraft`).
+    var logEditor: LogDraftEditRequest?
+    /// The quick button of the slider asks which log to write (Cachebox `ShowQuickDraft`).
+    var quickDraftRequest: QuickDraftRequest?
+    /// "Alle Entwürfe löschen" asks first (Cachebox `deleteAllDrafts`).
+    var deleteAllDrafts = false
     /// Counts changes of waypoints, so that details and map read them again.
     var waypointRevision = 0
     /// The selection was taken from a list at least once (the first time is the app launch).

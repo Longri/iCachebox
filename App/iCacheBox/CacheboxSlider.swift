@@ -48,14 +48,14 @@ enum QuickButton: CaseIterable, Identifiable {
         }
     }
 
-    /// What the button does; `nil` while it is not built (Quick-Draft and auto-resort need drafts and a resorting
-    /// list, see the TODOs in `MainActions.swift`).
+    /// What the button does; `nil` while it is not built (auto-resort needs a resorting list).
     var action: MainAction? {
         switch self {
         case .waypoints: .show(.waypoints)
         case .hint: .hint
         case .spoiler: .show(.spoiler)
-        case .quickDraft, .autoResort: nil
+        case .quickDraft: .quickDraft
+        case .autoResort: nil
         case .notes: .notes
         case .logs: .show(.logs)
         case .solver: .solver
