@@ -329,7 +329,7 @@ final class AppState {
             try web.check()
             let fileName = try await web.provider.download(image, into: web.images)
             try await Task.detached(priority: .userInitiated) {
-                try CacheDatabase(url: list).setImageFile(fileName, id: image.id, cacheCode: image.cacheCode)
+                try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL).setImageFile(fileName, id: image.id, cacheCode: image.cacheCode)
             }.value
             return fileName
         } catch {

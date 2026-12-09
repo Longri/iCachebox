@@ -196,7 +196,7 @@ final class LogDraftModel {
                                findCount: foundNumber > 0 ? foundNumber : nil,
                                usedFavoritePoint: uploaded.usedFavoritePoint)
             await Task.detached(priority: .utility) {
-                guard let database = try? CacheDatabase(url: list) else { return }
+                guard let database = try? CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL) else { return }
                 try? database.mergeLogs([log])
             }.value
         }

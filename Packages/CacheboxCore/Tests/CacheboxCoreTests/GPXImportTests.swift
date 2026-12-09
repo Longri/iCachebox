@@ -8,11 +8,21 @@ enum Fixture {
         return try #require(url, "missing test resource \(name)")
     }
 
-    /// A fresh, empty cache list in a temporary folder.
-    static func database() throws -> CacheDatabase {
+    static func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "cacheboxcore-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return try CacheDatabase(url: folder.appending(path: "test.db3"))
+        return folder
+    }
+
+    /// A fresh, empty cache list in a temporary folder, with the user database it reads attached.
+    static func database() throws -> CacheDatabase { try databases().list }
+
+    /// The same, with the user database to write to as well.
+    static func databases(device: String = "testdevice01") throws -> (list: CacheDatabase, user: UserDatabase) {
+        let folder = try folder()
+        let user = try UserDatabase(url: folder.appending(path: "UserData.db3"), device: device)
+        let list = try CacheDatabase(url: folder.appending(path: "test.db3"), userDataURL: user.url)
+        return (list, user)
     }
 
     static func records(_ name: String) throws -> [GPXRecord] {
@@ -131,15 +141,15 @@ struct GPXImporterTests {
     /// The map shows a cache at a final waypoint with coordinates unless the cache has corrected coordinates
     /// (Cachebox `MapViewCacheList`); a final at 0/0 does not count.
     @Test func finalWaypointIsTheTarget() throws {
-        let database = try Fixture.database()
+        let (database, user) = try Fixture.databases()
         _ = try GPXImporter(database: database).importFiles([Fixture.url("pq-sample.zip")])
         var multi = try #require(try database.summaries().first { $0.code == "GCTEST3" })
         #expect(multi.finalCoordinate == nil && !multi.isSolved)   // FNTEST3 is at 0/0
         #expect(multi.target == multi.coordinate)
 
         let final = Coordinate(latitude: 53.0751, longitude: 8.8099)
-        try database.upsert(Waypoint(code: "FNTEST3", cacheCode: "GCTEST3", title: "Final", type: .final,
-                                     coordinate: final, isUserCreated: true))
+        try user.saveWaypoint(Waypoint(code: "FNTEST3", cacheCode: "GCTEST3", title: "Final", type: .final,
+                                       coordinate: final))
         try database.upsert(Waypoint(code: "FZTEST3", cacheCode: "GCTEST3", title: "Zweites Final", type: .final,
                                      coordinate: Coordinate(latitude: 53.2, longitude: 8.9)))
         multi = try #require(try database.summaries().first { $0.code == "GCTEST3" })
@@ -154,13 +164,13 @@ struct GPXImporterTests {
     }
 
     @Test func reimportKeepsUserData() throws {
-        let database = try Fixture.database()
+        let (database, user) = try Fixture.databases()
         let importer = GPXImporter(database: database)
         _ = try importer.importFiles([Fixture.url("pq-sample.gpx")])
 
-        try database.setNote("Bank links vom Brunnen", code: "GCTEST3")
-        try database.setFavorite(true, code: "GCTEST3")
-        try database.setFound(true, code: "GCTEST3")
+        try user.setNote("Bank links vom Brunnen", code: "GCTEST3")
+        try user.setFavorite(true, code: "GCTEST3")
+        try user.setFound(true, code: "GCTEST3")
 
         let again = try importer.importFiles([Fixture.url("pq-sample.gpx"), Fixture.url("pq-sample-wpts.gpx")])
         #expect(again.newCaches == 0 && again.updatedCaches == 3)

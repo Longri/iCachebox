@@ -225,10 +225,16 @@ public struct Waypoint: Identifiable, Hashable, Codable, Sendable {
     public var isUserCreated: Bool
     /// The stage where a multi cache starts (Cachebox `isStartWaypoint`); at most one per cache.
     public var isStart: Bool
+    /// Identity across devices, for a waypoint the user made (`UserDatabase`); `nil` for one that came out
+    /// of a GPX file or off the website.
+    ///
+    /// The code cannot serve as the identity: `freeWaypointCode` counts up inside one list, so two devices
+    /// both hand out "C0" - for different waypoints. The code stays the name the user reads.
+    public var uuid: String?
 
     public init(code: String, cacheCode: String, title: String, comment: String = "", clue: String = "",
                 type: WaypointType = .other, coordinate: Coordinate? = nil, isUserCreated: Bool = false,
-                isStart: Bool = false) {
+                isStart: Bool = false, uuid: String? = nil) {
         self.code = code
         self.cacheCode = cacheCode
         self.title = title
@@ -238,6 +244,7 @@ public struct Waypoint: Identifiable, Hashable, Codable, Sendable {
         self.coordinate = coordinate
         self.isUserCreated = isUserCreated
         self.isStart = isStart
+        self.uuid = uuid
     }
 }
 

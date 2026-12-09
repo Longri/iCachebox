@@ -93,7 +93,7 @@ final class CacheRefresh {
             let images = account.images
             let written = try await Task.detached(priority: .userInitiated) {
                 () throws -> (newLogs: Int, listing: Written, pending: [CacheImage]) in
-                let database = try CacheDatabase(url: list)
+                let database = try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL)
                 let known = Set(try database.logs(cacheCode: code).map(\.id))
                 let newLogs = fetched.logs.filter { !known.contains($0.id) }.count
                 try database.mergeLogs(fetched.logs)
@@ -141,7 +141,7 @@ final class CacheRefresh {
             do {
                 let fileName = try await account.provider.download(image, into: store)
                 try await Task.detached(priority: .utility) {
-                    try CacheDatabase(url: list).setImageFile(fileName, id: image.id,
+                    try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL).setImageFile(fileName, id: image.id,
                                                               cacheCode: image.cacheCode)
                 }.value
                 done += 1
@@ -197,7 +197,7 @@ final class CacheRefresh {
         try database.upsert(cache)
         if let note = overview.personalNote, !note.isEmpty, cache.note == note {
             // `upsert` never touches the note of a cache that is already there, so it is written here
-            try database.setNote(note, code: code)
+            try database.setListingNote(note, code: code)
         }
         let known = Set(try database.waypoints(cacheCode: code).map(\.code))
         for waypoint in listing.waypoints {

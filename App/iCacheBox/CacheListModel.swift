@@ -95,7 +95,13 @@ struct ImportStatus: Equatable {
 final class CacheListModel {
     nonisolated static let folder = URL.documentsDirectory.appending(path: "Lists", directoryHint: .isDirectory)
     nonisolated static let defaultListName = "Meine Caches"
+    /// Everything the user said themself, outside the lists so that it outlives them (`UserDatabase`).
+    nonisolated static let userDataURL = UserDatabase.defaultURL(documents: URL.documentsDirectory)
     let store = CacheListStore(folder: CacheListModel.folder)
+
+    /// The one connection that writes the user's data. One instance, because it hands out the stamps the
+    /// sync compares - two of them would hand out the same stamp twice.
+    private(set) var userData: UserDatabase?
 
     private(set) var lists: [CacheListInfo] = []
     private(set) var currentName: String?
@@ -130,12 +136,32 @@ final class CacheListModel {
             ?? .all
         currentName = defaults.string(forKey: "cacheList.current")
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        userData = try? UserDatabase(url: Self.userDataURL)
+        migrateUserData()
         reloadLists()
         if let name = currentName, !lists.contains(where: { $0.name == name }) { currentName = lists.first?.name }
         if currentName == nil { currentName = lists.first?.name }
     }
 
     var current: CacheListInfo? { lists.first { $0.name == currentName } }
+
+    /// Carries the user's data out of every list that has not been through it yet (`UserDataMigration`).
+    ///
+    /// Runs at every start, not once: a list restored from a backup or imported from an older version of
+    /// the app brings its own note and waypoints along and is picked up here. A list that has been done
+    /// carries a flag and is skipped, so this costs one small query per list.
+    private func migrateUserData() {
+        guard let userData else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: Self.folder,
+                                                                  includingPropertiesForKeys: [.contentModificationDateKey]))?
+            .filter { $0.pathExtension == CacheListStore.fileExtension } ?? []
+        guard !files.isEmpty else { return }
+        let result = (try? UserDataMigration.run(lists: files, into: userData)) ?? .init()
+        if !result.isEmpty {
+            print("Nutzerdaten übernommen: \(result.lists) Listen, \(result.caches) Caches, "
+                  + "\(result.waypoints) Wegpunkte")
+        }
+    }
 
     private func save<T: Encodable>(_ value: T, _ key: String) {
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
@@ -164,7 +190,7 @@ final class CacheListModel {
         isLoading = true
         let url = store.url(of: name)
         let loaded = await Task.detached(priority: .userInitiated) { () -> [CacheSummary] in
-            (try? CacheDatabase(url: url).summaries()) ?? []
+            (try? CacheDatabase(url: url, userDataURL: Self.userDataURL).summaries()) ?? []
         }.value
         guard name == currentName else { return }   // another list was opened meanwhile
         caches = loaded
@@ -208,16 +234,22 @@ final class CacheListModel {
 
     /// Opens a connection to the current list for reading details or changing flags.
     func database() -> CacheDatabase? {
-        currentName.flatMap { try? CacheDatabase(url: store.url(of: $0)) }
+        currentName.flatMap { try? CacheDatabase(url: store.url(of: $0), userDataURL: Self.userDataURL) }
     }
 
+    // The find and the favourite mark are the user's own statements and go into the user database, not
+    // into the list: they are the same for every list the cache is in, and they have to outlive it.
     func setFound(_ found: Bool, code: String) { update(code) { try $0.setFound(found, code: code) } mutate: { $0.isFound = found } }
     func setFavorite(_ favorite: Bool, code: String) {
         update(code) { try $0.setFavorite(favorite, code: code) } mutate: { $0.isFavorite = favorite }
     }
 
-    private func update(_ code: String, _ write: (CacheDatabase) throws -> Void, mutate: (inout CacheSummary) -> Void) {
-        guard let database = database(), (try? write(database)) != nil,
+    func setNote(_ note: String, code: String) {
+        try? userData?.setNote(note, code: code)
+    }
+
+    private func update(_ code: String, _ write: (UserDatabase) throws -> Void, mutate: (inout CacheSummary) -> Void) {
+        guard let userData, (try? write(userData)) != nil,
               let index = caches.firstIndex(where: { $0.code == code }) else { return }
         mutate(&caches[index])
         refreshRows()
@@ -287,7 +319,7 @@ final class CacheListModel {
         let url = store.url(of: name)
         let work = Task.detached(priority: .userInitiated) { [weak self] () -> Result<GPXImportResult, Error> in
             Result {
-                let importer = GPXImporter(database: try CacheDatabase(url: url))
+                let importer = GPXImporter(database: try CacheDatabase(url: url, userDataURL: Self.userDataURL))
                 importer.shouldCancel = { Task.isCancelled }
                 return try importer.importFiles(urls) { progress in
                     Task { @MainActor in self?.importStatus?.progress = progress }
@@ -338,7 +370,7 @@ final class CacheListModel {
         let url = store.url(of: name)
         result = await Task.detached(priority: .userInitiated) { () -> GPXImportResult in
             var counted = GPXImportResult()
-            guard let database = try? CacheDatabase(url: url) else { return counted }
+            guard let database = try? CacheDatabase(url: url, userDataURL: Self.userDataURL) else { return counted }
             try? database.transaction {
                 for cache in caches {
                     let known = (try? database.cacheExists(cache.code)) ?? false

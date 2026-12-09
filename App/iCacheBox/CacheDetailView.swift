@@ -36,7 +36,8 @@ final class SelectedCacheDetails {
             return
         }
         let loaded = await Task.detached(priority: .userInitiated) { () -> Details? in
-            guard let database = try? CacheDatabase(url: list), let cache = try? database.cache(code: code) else { return nil }
+            guard let database = try? CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL),
+                  let cache = try? database.cache(code: code) else { return nil }
             let updated = database.info(CacheRefresh.updatedKey(code)).flatMap(Double.init)
             return Details(cache: cache, waypoints: (try? database.waypoints(cacheCode: code)) ?? [],
                            logs: (try? database.logs(cacheCode: code)) ?? [],
@@ -562,7 +563,7 @@ struct NoteEditor: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Sichern") {
-                            try? state.lists.database()?.setNote(text, code: code)
+                            state.lists.setNote(text, code: code)
                             onSave(text)
                             dismiss()
                         }

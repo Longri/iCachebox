@@ -428,8 +428,10 @@ extension AppState {
     @discardableResult
     func saveWaypoint(_ waypoint: Waypoint) -> Bool {
         do {
-            guard let database = lists.database() else { throw CocoaError(.fileNoSuchFile) }
-            try database.saveUserWaypoint(waypoint)
+            // Into the user database, not into the list: the waypoint is the user's own work and has to
+            // outlive the list, and be the same waypoint on their other devices.
+            guard let userData = lists.userData else { throw CocoaError(.fileNoSuchFile) }
+            try userData.saveWaypoint(waypoint)
         } catch {
             waypointError = "Der Wegpunkt konnte nicht gespeichert werden: \(error.localizedDescription)"
             return false
@@ -441,8 +443,11 @@ extension AppState {
     }
 
     /// Cachebox `deleteWP`, only for the user's waypoints; the target falls back to the cache.
+    ///
+    /// The row is not removed but marked as deleted, so that the user's other devices hear about it
+    /// (`UserDatabase.deleteWaypoint`).
     func deleteWaypoint(_ waypoint: Waypoint) {
-        try? lists.database()?.deleteWaypoint(code: waypoint.code, cacheCode: waypoint.cacheCode)
+        if let uuid = waypoint.uuid { try? lists.userData?.deleteWaypoint(uuid: uuid) }
         if selectedWaypoint?.code == waypoint.code { selectWaypoint(nil) }
         waypointsChanged()
     }

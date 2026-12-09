@@ -96,7 +96,7 @@ final class ListRefresh {
                 let fetched = try await account.provider.fetchPage(cacheCode: code, includeSpoilers: true)
                 let store = account.images
                 let written = try await Task.detached(priority: .userInitiated) { () throws -> CacheRefresh.Written in
-                    let database = try CacheDatabase(url: list)
+                    let database = try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL)
                     let written = try CacheRefresh.write(fetched.listing, overview: fetched.overview,
                                                          code: code, into: database)
                     // the spoilers of the listing are noted; the files themselves are not fetched here

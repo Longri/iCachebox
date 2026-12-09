@@ -11,15 +11,22 @@ public final class DraftDatabase {
     public let url: URL
     let db: SQLiteConnection
 
-    /// Schema version in `PRAGMA user_version`. 1: first schema.
-    static let schemaVersion = 1
+    /// Hands out the stamps for the sync. Shared with the user database when there is one, so that both
+    /// run off one clock.
+    let clock: SyncClock
 
-    public init(url: URL) throws {
+    /// Schema version in `PRAGMA user_version`. 1: first schema; 2: uuid, stamp and gravestone, so that a
+    /// draft is the same draft on every device.
+    static let schemaVersion = 2
+
+    public init(url: URL, clock: SyncClock? = nil) throws {
         self.url = url
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
-        db = try SQLiteConnection(url: url)
-        try db.execute("PRAGMA journal_mode = WAL;")
+        let connection = try SQLiteConnection(url: url)
+        try connection.execute("PRAGMA journal_mode = WAL;")
+        db = connection
+        self.clock = clock ?? .shared()
         try migrate()
     }
 
@@ -28,8 +35,23 @@ public final class DraftDatabase {
         try db.transaction {
             guard db.userVersion < Self.schemaVersion else { return }
             try db.execute(Self.createSchema)
+            try addColumn("uuid", as: "TEXT")
+            try addColumn("stamp", as: "TEXT")
+            try addColumn("deleted_at", as: "TEXT")
+            // Drafts written before this version have no identity of their own yet. The row id was it,
+            // and that is the one thing two devices are guaranteed to disagree on.
+            let old = try db.prepare("SELECT id FROM drafts WHERE uuid IS NULL OR uuid = ''").rows { $0.int(0) }
+            let fill = try db.prepare("UPDATE drafts SET uuid = ?, stamp = ? WHERE id = ?")
+            for id in old { try fill.run([UUID().uuidString, clock.now().text, id]) }
+            try db.execute("CREATE UNIQUE INDEX IF NOT EXISTS drafts_uuid ON drafts(uuid);")
             try db.execute("PRAGMA user_version = \(Self.schemaVersion);")
         }
+    }
+
+    private func addColumn(_ name: String, as definition: String) throws {
+        let columns = try db.prepare("PRAGMA table_info(drafts)").rows { $0.string(1) }
+        guard !columns.isEmpty, !columns.contains(name) else { return }
+        try db.execute("ALTER TABLE drafts ADD COLUMN \(name) \(definition);")
     }
 
     private static let createSchema = """
@@ -46,7 +68,10 @@ public final class DraftDatabase {
             favorite_point INTEGER NOT NULL DEFAULT 0,
             uploaded INTEGER NOT NULL DEFAULT 0,
             uploaded_at REAL,
-            log_reference TEXT NOT NULL DEFAULT ''
+            log_reference TEXT NOT NULL DEFAULT '',
+            uuid TEXT,
+            stamp TEXT,
+            deleted_at TEXT
         );
         CREATE INDEX IF NOT EXISTS drafts_cache ON drafts(cache_code);
         CREATE INDEX IF NOT EXISTS drafts_date ON drafts(date);
@@ -54,7 +79,7 @@ public final class DraftDatabase {
 
     private static let columns = """
         id, cache_code, cache_name, cache_type, list_name, date, type, text, found_number, favorite_point,
-        uploaded, uploaded_at, log_reference
+        uploaded, uploaded_at, log_reference, uuid
         """
 
     private static func draft(_ r: SQLiteConnection.Row) -> LogDraft {
@@ -62,39 +87,39 @@ public final class DraftDatabase {
                  cacheType: CacheType(rawValue: r.string(3)) ?? .other, listName: r.string(4),
                  date: r.date(5) ?? Date(), type: LogType(rawValue: r.string(6)) ?? .note, text: r.string(7),
                  foundNumber: r.int(8), usedFavoritePoint: r.bool(9), isUploaded: r.bool(10),
-                 uploadedAt: r.date(11), logReference: r.string(12))
+                 uploadedAt: r.date(11), logReference: r.string(12), uuid: r.string(13))
     }
 
     // MARK: - Reading
 
     /// All drafts, newest first (Cachebox sorts the same way).
     public func drafts() throws -> [LogDraft] {
-        try db.prepare("SELECT \(Self.columns) FROM drafts ORDER BY date DESC, id DESC").rows([], Self.draft)
+        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE deleted_at IS NULL ORDER BY date DESC, id DESC").rows([], Self.draft)
     }
 
     /// The drafts that have not gone to geocaching.com yet, oldest first - they are uploaded in the order
     /// they were written (Cachebox `LoadingType.CanUpload`).
     public func pending() throws -> [LogDraft] {
-        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE uploaded = 0 ORDER BY date, id")
+        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE uploaded = 0 AND deleted_at IS NULL ORDER BY date, id")
             .rows([], Self.draft)
     }
 
     public func draft(id: Int64) throws -> LogDraft? {
-        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE id = ?").first([id], Self.draft)
+        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE id = ? AND deleted_at IS NULL").first([id], Self.draft)
     }
 
     /// The drafts of one cache, newest first.
     public func drafts(cacheCode: String) throws -> [LogDraft] {
-        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE cache_code = ? ORDER BY date DESC, id DESC")
+        try db.prepare("SELECT \(Self.columns) FROM drafts WHERE cache_code = ? AND deleted_at IS NULL ORDER BY date DESC, id DESC")
             .rows([cacheCode], Self.draft)
     }
 
     public func count() throws -> Int {
-        try db.prepare("SELECT COUNT(*) FROM drafts").first { $0.int(0) } ?? 0
+        try db.prepare("SELECT COUNT(*) FROM drafts WHERE deleted_at IS NULL").first { $0.int(0) } ?? 0
     }
 
     public func pendingCount() throws -> Int {
-        try db.prepare("SELECT COUNT(*) FROM drafts WHERE uploaded = 0").first { $0.int(0) } ?? 0
+        try db.prepare("SELECT COUNT(*) FROM drafts WHERE uploaded = 0 AND deleted_at IS NULL").first { $0.int(0) } ?? 0
     }
 
     // MARK: - Writing
@@ -103,35 +128,53 @@ public final class DraftDatabase {
     @discardableResult
     public func save(_ draft: LogDraft) throws -> LogDraft {
         var draft = draft
+        if draft.uuid.isEmpty { draft.uuid = UUID().uuidString }
+        let stamp = clock.now().text
         if draft.id == 0 {
             try db.prepare("""
                 INSERT INTO drafts (cache_code, cache_name, cache_type, list_name, date, type, text,
-                                    found_number, favorite_point, uploaded, uploaded_at, log_reference)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    found_number, favorite_point, uploaded, uploaded_at, log_reference,
+                                    uuid, stamp)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).run([draft.cacheCode, draft.cacheName, draft.cacheType.rawValue, draft.listName,
                           draft.date, draft.type.rawValue, draft.text, draft.foundNumber,
-                          draft.usedFavoritePoint, draft.isUploaded, draft.uploadedAt, draft.logReference])
+                          draft.usedFavoritePoint, draft.isUploaded, draft.uploadedAt, draft.logReference,
+                          draft.uuid, stamp])
             draft.id = try db.prepare("SELECT last_insert_rowid()").first { Int64($0.int(0)) } ?? 0
         } else {
             try db.prepare("""
                 UPDATE drafts SET cache_code = ?, cache_name = ?, cache_type = ?, list_name = ?, date = ?,
                                   type = ?, text = ?, found_number = ?, favorite_point = ?, uploaded = ?,
-                                  uploaded_at = ?, log_reference = ?
+                                  uploaded_at = ?, log_reference = ?, uuid = ?, stamp = ?
                 WHERE id = ?
                 """).run([draft.cacheCode, draft.cacheName, draft.cacheType.rawValue, draft.listName,
                           draft.date, draft.type.rawValue, draft.text, draft.foundNumber,
                           draft.usedFavoritePoint, draft.isUploaded, draft.uploadedAt, draft.logReference,
-                          draft.id])
+                          draft.uuid, stamp, draft.id])
         }
         return draft
     }
 
+    /// Marks a draft as deleted instead of removing the row: the other devices have to hear about the
+    /// deletion, and a row that is simply gone says nothing (see `StoredWaypoint`). `purgeDeleted` clears
+    /// the gravestones out much later.
     public func delete(id: Int64) throws {
-        try db.prepare("DELETE FROM drafts WHERE id = ?").run([id])
+        let stamp = clock.now().text
+        try db.prepare("UPDATE drafts SET deleted_at = ?, stamp = ? WHERE id = ?").run([stamp, stamp, id])
     }
 
     public func deleteAll() throws {
-        try db.prepare("DELETE FROM drafts").run()
+        let stamp = clock.now().text
+        try db.prepare("UPDATE drafts SET deleted_at = ?, stamp = ? WHERE deleted_at IS NULL")
+            .run([stamp, stamp])
+    }
+
+    /// Throws away the gravestones of drafts deleted long ago.
+    @discardableResult
+    public func purgeDeleted(olderThan date: Date) throws -> Int {
+        let limit = SyncStamp(millis: Int64(date.timeIntervalSince1970 * 1000), counter: 0, device: "")
+        try db.prepare("DELETE FROM drafts WHERE deleted_at IS NOT NULL AND deleted_at < ?").run([limit.text])
+        return db.changes
     }
 
     /// Throws away the drafts of one cache that have one of these types and are not uploaded yet.
@@ -142,22 +185,28 @@ public final class DraftDatabase {
     public func deletePending(cacheCode: String, types: [LogType]) throws {
         guard !types.isEmpty else { return }
         let list = types.map { "'\($0.rawValue)'" }.joined(separator: ", ")
-        try db.prepare("DELETE FROM drafts WHERE cache_code = ? AND uploaded = 0 AND type IN (\(list))")
-            .run([cacheCode])
+        let stamp = clock.now().text
+        try db.prepare("""
+            UPDATE drafts SET deleted_at = ?, stamp = ?
+            WHERE cache_code = ? AND uploaded = 0 AND deleted_at IS NULL AND type IN (\(list))
+            """).run([stamp, stamp, cacheCode])
     }
 
     /// Marks a draft as uploaded or as waiting again (Cachebox `setUploaded`).
     public func setUploaded(_ uploaded: Bool, id: Int64, reference: String? = nil) throws {
         try db.prepare("""
-            UPDATE drafts SET uploaded = ?, uploaded_at = ?, log_reference = COALESCE(?, log_reference)
+            UPDATE drafts SET uploaded = ?, uploaded_at = ?, log_reference = COALESCE(?, log_reference),
+                              stamp = ?
             WHERE id = ?
-            """).run([uploaded, uploaded ? Date() : nil, reference, id])
+            """).run([uploaded, uploaded ? Date() : nil, reference, clock.now().text, id])
     }
 
     /// Marks every draft as uploaded or as waiting (Cachebox `setAllDraftsUploaded`).
     public func setAllUploaded(_ uploaded: Bool) throws {
-        try db.prepare("UPDATE drafts SET uploaded = ?, uploaded_at = ? WHERE uploaded <> ?")
-            .run([uploaded, uploaded ? Date() : nil, uploaded])
+        try db.prepare("""
+            UPDATE drafts SET uploaded = ?, uploaded_at = ?, stamp = ?
+            WHERE uploaded <> ? AND deleted_at IS NULL
+            """).run([uploaded, uploaded ? Date() : nil, clock.now().text, uploaded])
     }
 
     public func transaction<T>(_ body: () throws -> T) throws -> T { try db.transaction(body) }

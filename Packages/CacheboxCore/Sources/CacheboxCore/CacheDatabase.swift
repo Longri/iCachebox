@@ -12,11 +12,30 @@ public final class CacheDatabase {
     /// removed again - those lists carry three unused columns); 4: log images and spoiler images.
     static let schemaVersion = 4
 
-    public init(url: URL) throws {
+    /// Opens a list. `userDataURL` is the file with everything the user said themself (`UserDatabase`);
+    /// it is attached as `userdata`, so that one query can read a cache together with the user's note,
+    /// find, favourite mark, corrected coordinates and own waypoints.
+    ///
+    /// Without it an empty in-memory database of the same shape is attached instead. The queries then
+    /// read nothing from it and stay exactly as they are - that is cheaper than keeping two versions of
+    /// every statement, and it means a list opened on its own (a test, an import into a fresh file)
+    /// behaves like one whose user has said nothing yet.
+    public init(url: URL, userDataURL: URL? = nil) throws {
         self.url = url
         db = try SQLiteConnection(url: url)
         try db.execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
         try migrate()
+        try attachUserData(userDataURL)
+    }
+
+    private func attachUserData(_ userDataURL: URL?) throws {
+        try db.prepare("ATTACH DATABASE ? AS userdata").run([userDataURL?.path ?? ":memory:"])
+        // The in-memory stand-in needs the tables; a real file has them already (`IF NOT EXISTS`).
+        if userDataURL == nil {
+            try db.execute(UserDatabase.createSchema.replacingOccurrences(of: "TABLE IF NOT EXISTS ",
+                                                                          with: "TABLE IF NOT EXISTS userdata.")
+                .replacingOccurrences(of: "INDEX IF NOT EXISTS ", with: "INDEX IF NOT EXISTS userdata."))
+        }
     }
 
     /// Brings a list of any older version up to date. Everything in here may run again on a list that is
@@ -131,20 +150,44 @@ public final class CacheDatabase {
     }
 
     /// The fields for the cache list, for all caches of the list.
+    /// The fields for the cache list, for all caches of the list.
+    ///
+    /// What the user said wins over what the import wrote: their find, favourite mark and corrected
+    /// coordinates come out of `userdata`, the rest out of the list. A user value that was never set is
+    /// NULL there, and then the list's own column counts.
     public func summaries() throws -> [CacheSummary] {
         try db.prepare("""
-            SELECT c.code, c.name, c.latitude, c.longitude, c.corrected_latitude, c.corrected_longitude, c.type,
-                   c.container, c.difficulty, c.terrain, c.owner, c.hidden, c.available, c.archived, c.found,
-                   c.favorite, c.favorite_points,
-                   (SELECT COUNT(*) FROM waypoints w WHERE w.cache_code = c.code),
+            SELECT c.code, c.name, c.latitude, c.longitude,
+                   CASE WHEN u.corrected_stamp IS NOT NULL THEN u.corrected_latitude
+                        ELSE c.corrected_latitude END,
+                   CASE WHEN u.corrected_stamp IS NOT NULL THEN u.corrected_longitude
+                        ELSE c.corrected_longitude END,
+                   c.type, c.container, c.difficulty, c.terrain, c.owner, c.hidden, c.available, c.archived,
+                   COALESCE(u.found, c.found), COALESCE(u.favorite, c.favorite), c.favorite_points,
+                   (SELECT COUNT(*) FROM waypoints w WHERE w.cache_code = c.code AND w.user_created = 0
+                      AND NOT EXISTS (SELECT 1 FROM userdata.user_waypoints uw
+                                      WHERE uw.cache_code = w.cache_code AND uw.code = w.code
+                                        AND uw.deleted_at IS NULL))
+                   + (SELECT COUNT(*) FROM userdata.user_waypoints uw
+                      WHERE uw.cache_code = c.code AND uw.deleted_at IS NULL),
                    (SELECT COUNT(*) FROM trackables t WHERE t.cache_code = c.code),
                    f.latitude, f.longitude
             FROM caches c
+            LEFT JOIN userdata.cache_user_data u ON u.code = c.code
             LEFT JOIN (
-                -- first final with coordinates per cache; SQLite takes the bare columns from the MIN(code) row
-                SELECT cache_code, latitude, longitude, MIN(code) FROM waypoints
-                WHERE type = 'final' AND latitude IS NOT NULL AND longitude IS NOT NULL
-                      AND NOT (latitude = 0 AND longitude = 0)
+                -- first final with coordinates per cache, out of both the list's and the user's waypoints;
+                -- SQLite takes the bare columns from the MIN(code) row
+                SELECT cache_code, latitude, longitude, MIN(code) FROM (
+                    SELECT w.cache_code, w.code, w.latitude, w.longitude FROM waypoints w
+                    WHERE w.user_created = 0 AND w.type = 'final'
+                      AND NOT EXISTS (SELECT 1 FROM userdata.user_waypoints uw
+                                      WHERE uw.cache_code = w.cache_code AND uw.code = w.code
+                                        AND uw.deleted_at IS NULL)
+                    UNION ALL
+                    SELECT cache_code, code, latitude, longitude FROM userdata.user_waypoints
+                    WHERE deleted_at IS NULL AND type = 'final'
+                )
+                WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND NOT (latitude = 0 AND longitude = 0)
                 GROUP BY cache_code
             ) f ON f.cache_code = c.code
             """).rows { r in
@@ -164,11 +207,19 @@ public final class CacheDatabase {
 
     public func cache(code: String) throws -> Geocache? {
         try db.prepare("""
-            SELECT code, source_id, name, latitude, longitude, corrected_latitude, corrected_longitude, type, container,
-                   difficulty, terrain, owner, placed_by, hidden, available, archived, found, country, state, url,
-                   short_description, short_html, long_description, long_html, hint, favorite_points, attributes,
-                   note, favorite, updated, gpx_file
-            FROM caches WHERE code = ?
+            SELECT c.code, c.source_id, c.name, c.latitude, c.longitude,
+                   CASE WHEN u.corrected_stamp IS NOT NULL THEN u.corrected_latitude
+                        ELSE c.corrected_latitude END,
+                   CASE WHEN u.corrected_stamp IS NOT NULL THEN u.corrected_longitude
+                        ELSE c.corrected_longitude END,
+                   c.type, c.container,
+                   c.difficulty, c.terrain, c.owner, c.placed_by, c.hidden, c.available, c.archived,
+                   COALESCE(u.found, c.found), c.country, c.state, c.url,
+                   c.short_description, c.short_html, c.long_description, c.long_html, c.hint,
+                   c.favorite_points, c.attributes,
+                   COALESCE(u.note, c.note), COALESCE(u.favorite, c.favorite), c.updated, c.gpx_file
+            FROM caches c LEFT JOIN userdata.cache_user_data u ON u.code = c.code
+            WHERE c.code = ?
             """).first([code]) { r in
             var cache = Geocache(code: r.string(0), name: r.string(2),
                                  coordinate: Coordinate(latitude: r.double(3), longitude: r.double(4)),
@@ -201,15 +252,35 @@ public final class CacheDatabase {
         }
     }
 
+    /// Listing waypoints out of the list, the user's own ones out of the attached user database.
+    ///
+    /// A waypoint of the user covers the listing's one of the same code - that is what the old
+    /// `WHERE user_created = 0` in the import did, now that the two live in different files. Delete the
+    /// user's waypoint and the listing's one shows again.
+    private static let waypointsSQL = """
+        SELECT code, title, comment, type, latitude, longitude, user_created, clue, is_start, NULL AS uuid
+        FROM waypoints w WHERE w.cache_code = ? AND w.user_created = 0
+          AND NOT EXISTS (SELECT 1 FROM userdata.user_waypoints uw
+                          WHERE uw.cache_code = w.cache_code AND uw.code = w.code AND uw.deleted_at IS NULL)
+        UNION ALL
+        SELECT code, title, comment, type, latitude, longitude, 1, clue, is_start, uuid
+        FROM userdata.user_waypoints WHERE cache_code = ? AND deleted_at IS NULL
+        ORDER BY code
+        """
+
+    private static let usedWaypointCodesSQL = """
+        SELECT code FROM waypoints UNION SELECT code FROM userdata.user_waypoints
+        """
+
+    /// The waypoints of a cache: the ones that came with the listing out of the list database, the ones
+    /// the user made out of `userdata`. The user's ones live outside the list on purpose - they are the
+    /// work of an evening on a multi, and deleting the list must not take them along.
     public func waypoints(cacheCode: String) throws -> [Waypoint] {
-        try db.prepare("""
-            SELECT code, title, comment, type, latitude, longitude, user_created, clue, is_start
-            FROM waypoints WHERE cache_code = ? ORDER BY code
-            """).rows([cacheCode]) { r in
+        try db.prepare(Self.waypointsSQL).rows([cacheCode, cacheCode]) { r in
             Waypoint(code: r.string(0), cacheCode: cacheCode, title: r.string(1), comment: r.string(2),
                      clue: r.string(7), type: WaypointType(rawValue: r.string(3)) ?? .other,
                      coordinate: r.isNull(4) ? nil : Coordinate(latitude: r.double(4), longitude: r.double(5)),
-                     isUserCreated: r.bool(6), isStart: r.bool(8))
+                     isUserCreated: r.bool(6), isStart: r.bool(8), uuid: r.optionalString(9))
         }
     }
 
@@ -263,18 +334,18 @@ public final class CacheDatabase {
         try db.prepare("INSERT OR REPLACE INTO info (key, value) VALUES (?, ?)").run([key, value])
     }
 
-    public func setFound(_ found: Bool, code: String) throws {
-        try db.prepare("UPDATE caches SET found = ? WHERE code = ?").run([found, code])
-    }
-
-    public func setFavorite(_ favorite: Bool, code: String) throws {
-        try db.prepare("UPDATE caches SET favorite = ? WHERE code = ?").run([favorite, code])
-    }
-
-    public func setNote(_ note: String, code: String) throws {
+    /// Writes the personal note that geocaching.com has for a cache into the list.
+    ///
+    /// Not a statement of the user on this device, so it does not go into the user database: a note the
+    /// user wrote here wins over it anyway (`COALESCE(u.note, c.note)`), and it must not travel to the
+    /// other devices as if it had been typed here - they read it off the website themselves.
+    public func setListingNote(_ note: String, code: String) throws {
         try db.prepare("UPDATE caches SET note = ? WHERE code = ?").run([note, code])
     }
 
+    /// Removes caches from this list. What the user said about them stays in the user database: a cache
+    /// that comes back with a later import brings its note, its find and its waypoints with it again.
+    /// Cachebox loses all of that here, because it keeps the user's data inside the list.
     public func deleteCaches(codes: [String]) throws {
         let statement = try db.prepare("DELETE FROM caches WHERE code = ?")
         try db.transaction { for code in codes { try statement.run([code]) } }
@@ -347,44 +418,23 @@ public final class CacheDatabase {
         WHERE user_created = 0
         """)
 
-    /// Inserts or updates a waypoint; waypoints the user created are not overwritten.
+    /// Inserts or updates a waypoint of the listing. Waypoints the user made are not written here at all
+    /// any more - they belong to `UserDatabase`, and one of them covers a listing waypoint of the same
+    /// code when the two are read back together.
     public func upsert(_ waypoint: Waypoint) throws {
         guard let statement = upsertWaypointStatement else { throw SQLiteError(code: -1, message: "prepare waypoint") }
         try statement.run([waypoint.cacheCode, waypoint.code, waypoint.title, waypoint.comment, waypoint.type.rawValue,
-                           waypoint.coordinate?.latitude, waypoint.coordinate?.longitude, waypoint.isUserCreated])
+                           waypoint.coordinate?.latitude, waypoint.coordinate?.longitude, false])
     }
 
-    // MARK: - Waypoints of the user (waypoint editor)
-
-    /// Writes a waypoint the user created or changed (Cachebox `WaypointDAO.writeToDatabase`/`updateDatabase`).
-    /// It is marked as the user's, so that an import keeps it. A start waypoint takes the start from the other
-    /// waypoints of its cache (Cachebox `resetStartWaypoint`).
-    public func saveUserWaypoint(_ waypoint: Waypoint) throws {
-        try db.transaction {
-            try db.prepare("""
-                INSERT OR REPLACE INTO waypoints
-                    (cache_code, code, title, comment, clue, type, latitude, longitude, user_created, is_start)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-                """).run([waypoint.cacheCode, waypoint.code, waypoint.title, waypoint.comment, waypoint.clue,
-                          waypoint.type.rawValue, waypoint.coordinate?.latitude, waypoint.coordinate?.longitude,
-                          waypoint.isStart])
-            if waypoint.isStart {
-                try db.prepare("UPDATE waypoints SET is_start = 0 WHERE cache_code = ? AND code <> ?")
-                    .run([waypoint.cacheCode, waypoint.code])
-            }
-        }
-    }
-
-    public func deleteWaypoint(code: String, cacheCode: String) throws {
-        try db.prepare("DELETE FROM waypoints WHERE cache_code = ? AND code = ?").run([cacheCode, code])
-    }
+    // MARK: - Waypoints of the user
 
     /// A waypoint code that is not used in this list yet, for a new waypoint of `cacheCode` (Cachebox
     /// `WaypointDAO.createFreeGcCode`): two characters in front of the cache code without its "GC", trying the
     /// first character in the order C, B, X, A, D … 9 and the second in the order 0 … 9, A … Z.
     public func freeWaypointCode(cacheCode: String) throws -> String {
         let suffix = cacheCode.count > 2 ? String(cacheCode.dropFirst(2)) : cacheCode
-        let used = Set(try db.prepare("SELECT code FROM waypoints").rows { $0.string(0).uppercased() })
+        let used = Set(try db.prepare(Self.usedWaypointCodesSQL).rows { $0.string(0).uppercased() })
         for first in "CBXADEFGHIJKLMNOPQRSTUVWYZ0123456789" {
             for second in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
                 let code = "\(first)\(second)\(suffix)"

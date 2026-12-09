@@ -196,33 +196,35 @@ struct CoordinateParserTests {
 @Suite("User waypoints")
 struct UserWaypointTests {
     @Test func saveDeleteAndStart() throws {
-        let database = try Fixture.database()
+        let (database, user) = try Fixture.databases()
         try database.upsert(Geocache(code: "GCTEST1", name: "Test", coordinate: Coordinate(latitude: 53, longitude: 8),
                                      type: .multi))
         let first = try database.freeWaypointCode(cacheCode: "GCTEST1")
         #expect(first == "C0TEST1")
         var stage = Waypoint(code: first, cacheCode: "GCTEST1", title: "Stage 1", comment: "Schild", clue: "unten",
                              type: .stage, coordinate: Coordinate(latitude: 53.1, longitude: 8.1), isStart: true)
-        try database.saveUserWaypoint(stage)
+        stage = try user.saveWaypoint(stage)
         #expect(try database.freeWaypointCode(cacheCode: "GCTEST1") == "C1TEST1")
         let second = Waypoint(code: "C1TEST1", cacheCode: "GCTEST1", title: "Stage 2", type: .stage,
                               coordinate: Coordinate(latitude: 53.2, longitude: 8.2), isStart: true)
-        try database.saveUserWaypoint(second)
+        try user.saveWaypoint(second)
 
         var waypoints = try database.waypoints(cacheCode: "GCTEST1")
         #expect(waypoints.count == 2)
         #expect(waypoints[0].clue == "unten" && waypoints[0].comment == "Schild" && waypoints[0].isUserCreated)
         #expect(waypoints.filter(\.isStart).map(\.code) == ["C1TEST1"])   // only one start per cache
 
-        // an import does not replace the user's waypoint
-        stage.title = "aus GPX"
-        stage.isUserCreated = false
-        try database.upsert(stage)
-        #expect(try database.waypoints(cacheCode: "GCTEST1")[0].title == "Stage 1")
+        // an import writes into the list; the user's waypoint of the same code covers it
+        var fromGPX = stage
+        fromGPX.title = "aus GPX"
+        try database.upsert(fromGPX)
+        #expect(try database.waypoints(cacheCode: "GCTEST1").map(\.title) == ["Stage 1", "Stage 2"])
 
-        try database.deleteWaypoint(code: first, cacheCode: "GCTEST1")
-        waypoints = try database.waypoints(cacheCode: "GCTEST1")
-        #expect(waypoints.map(\.code) == ["C1TEST1"])
+        // deleting the user's waypoint leaves a gravestone, and the listing's one shows again
+        try user.deleteWaypoint(uuid: #require(stage.uuid))
+        #expect(try database.waypoints(cacheCode: "GCTEST1").map(\.title) == ["aus GPX", "Stage 2"])
+        #expect(try user.waypoints(cacheCode: "GCTEST1").map(\.code) == ["C1TEST1"])
+        #expect(try user.allWaypoints(includingDeleted: true).count == 2)
     }
 
     @Test func migratesVersion1() throws {

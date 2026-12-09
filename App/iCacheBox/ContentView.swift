@@ -195,7 +195,7 @@ struct ContentView: View {
         }
         let url = state.lists.store.url(of: name)
         waypoints = await Task.detached(priority: .userInitiated) {
-            (try? CacheDatabase(url: url).waypoints(cacheCode: code)) ?? []
+            (try? CacheDatabase(url: url, userDataURL: CacheListModel.userDataURL).waypoints(cacheCode: code)) ?? []
         }.value
     }
 }

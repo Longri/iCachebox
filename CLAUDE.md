@@ -27,7 +27,10 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     GSAK-Erweiterung, Wegpunkt-Zuordnung über `gsak:Parent` oder Präfix), `GPXImporter.swift` (GPX/ZIP, Wegpunktdateien
     zuletzt, Abbruch), `CacheDatabase.swift` (eine SQLite-Datei je Liste, Upsert behält Notiz/Favorit/Fund/korrigierte
     Koordinaten; Schema 2: Wegpunkte mit `clue`/`is_start`, `saveUserWaypoint`, `freeWaypointCode` wie Cachebox
-    `createFreeGcCode`), `CacheListStore.swift` (Listen anlegen/umbenennen/löschen), `ZipArchive.swift`, `SQLite.swift`,
+    `createFreeGcCode`; `CacheDatabase(url:userDataURL:)` hängt die Nutzerdatenbank als `userdata` an und liest
+    Fund, Favorit, Notiz, korrigierte Koordinaten und die eigenen Wegpunkte von dort – ohne Pfad eine leere
+    In-Memory-DB, damit das SQL immer dasselbe ist), `CacheListStore.swift` (Listen anlegen/umbenennen/löschen),
+    `ZipArchive.swift`, `SQLite.swift`,
     `CoordinateEntry.swift` (Logik der Koordinateneingabe = Cachebox `EditCoord`: Zellen je Ziffer, Formate Dec/Min/Sec/UTM,
     Fokus-Sprung `setNextFocus`/`focusStartLon`), `UTM.swift` (eigene Krüger-Reihe, Zonen/Bänder wie Cachebox
     `UTMConvert`), `CoordinateParser.swift` (`Coordinate(parsing:)` für Einfügen, wie `Coordinate.parseCoordinate`),
@@ -40,6 +43,18 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     unterstrichen, durchgestrichen, Monospace, Größe, Farbe, Hintergrund, Link); `HTMLColor` kennt
     `#rgb`/`rgb()`/CSS-Namen, Luminanz, Kontrast und `readable(on:)`; Text ohne Markup kommt unverändert
     zurück (`looksLikeMarkup`); nicht in Cachebox)
+  - `Sync/` – der Datenbestand für einen Abgleich über mehrere Geräte (nicht in Cachebox, das keinen kennt):
+    `SyncStamp.swift` (`SyncStamp` = hybride logische Uhr nach Kulkarni u.a. 2014, Text
+    `<12 hex ms>-<4 hex Zähler>-<Gerät>` und damit als Text sortierbar; `SyncClock` geht nie rückwärts und
+    zieht bei `observe` einen fremden Stempel nach; `SyncDevice.id` = zwölf Hexziffern je Installation),
+    `UserData.swift` (`Stamped<Value>` = Wert + Stempel, `CacheUserData` mit `merged(with:)` **je Feld**,
+    `StoredWaypoint` mit `deletedAt` als Grabstein, `StoredSetting`, `SyncChange`),
+    `UserDatabase.swift` (`Documents/UserData.db3`: Tabellen `cache_user_data`, `user_waypoints`,
+    `settings`, `pending`, `sync_state`; jeder Schreiber vergibt einen frischen Stempel und legt einen
+    `pending`-Eintrag an), `UserDatabase+Sync.swift` (`pendingChanges`/`clearPending`, `apply` für Cache,
+    Wegpunkt und Einstellung, `purgeTombstones`; kein Transport),
+    `UserDataMigration.swift` (zieht Notiz/Fund/Favorit/korrigierte Koordinaten und eigene Wegpunkte aus
+    jeder Liste heraus, Flag `userDataMigrated` in deren `info`-Tabelle)
   - `Geocaching/` – Anmeldung an der Geocaching-API (OAuth 2.0 mit PKCE, RFC 7636): `GeocachingOAuth.swift`
     (Autorisierungs-URL, Callback lesen, Token- und Refresh-Anfrage, Antwort auswerten – alles ohne Netz und
     damit testbar), `GeocachingTokenStore.swift` (`GeocachingTokens`, Schlüsselbund, Speicher für Tests),
@@ -975,6 +990,39 @@ wartenden). Nicht geprüft: das echte geocaching.com (dafür müsste das Konto d
 das ist nicht geschehen, die Endpunkte sind also nur gegen den Testserver belegt), ein abgelehntes Log am
 echten Dienst (schon geloggt, Typ nicht erlaubt, keine Favoritenpunkte mehr), Event- und Webcam-Caches,
 sehr lange Logtexte, iPad, VoiceOver, echtes Gerät.
+
+Datenbestand für den Geräteabgleich (seit 9.12.2026, Schritt 1 von „Sync über iPhone/iPad/Mac"; nicht in
+Cachebox, das keinen Abgleich kennt): Was der Nutzer selbst sagt, liegt nicht mehr in der Liste, sondern in
+`Documents/UserData.db3` – Notiz, Fund, Favorit, korrigierte Koordinaten, ein Feld für die Lösung (noch ohne
+Oberfläche), die eigenen Wegpunkte und geräteübergreifende Einstellungen. Das behebt schon ohne Cloud zwei
+Fehler: Derselbe Cache in zwei Listen hatte zwei Notizen, und das Löschen einer Liste nahm die eigene Arbeit
+mit. Der Rest (Listing, Logs, Attribute, Bilder) bleibt in der Liste, weil geocaching.com ihn wieder hergibt,
+und wird nie abgeglichen. Gelesen wird beides in einer Abfrage: `CacheDatabase` hängt die Nutzerdatenbank als
+`userdata` an, `COALESCE(u.found, c.found)` lässt die Aussage des Nutzers über die des Imports gewinnen,
+`waypoints` vereinigt beide Tabellen, und ein eigener Wegpunkt verdeckt den gleichnamigen des Listings (das tat
+vorher `WHERE user_created = 0` im Upsert). Drei Dinge, die sich später nicht nachrüsten lassen, sind jetzt
+drin: **Identität** – eigene Wegpunkte und Entwürfe haben eine UUID statt des hochgezählten Codes (`C0`) bzw.
+der Zeilennummer, die zwei Geräte beide vergeben würden; **Grabsteine** – Löschen setzt `deleted_at`, statt die
+Zeile zu entfernen, sonst spielt das andere Gerät den Wegpunkt beim nächsten Abgleich wieder ein; **Stempel je
+Feld** – `SyncStamp` ist eine hybride logische Uhr, keine Wanduhr (ein Gerät mit falsch gestellter Uhr würde
+sonst jeden Konflikt gewinnen oder nie einen), und `CacheUserData.merged` entscheidet Feld für Feld, so dass
+eine auf dem iPhone geschriebene Notiz und ein auf dem iPad gesetzter Fund beide überleben. Die Migration läuft
+bei jedem Start über die Listen, die ihr Flag noch nicht tragen (eine aus einem Backup wird so mitgenommen),
+nimmt nur echte Aussagen mit (eine leere Notiz oder „nicht gefunden" ist keine) und lässt bei demselben Cache
+in zwei Listen die zuletzt geänderte gewinnen. **Es gibt noch keinen Transport** – `pendingChanges` sammelt,
+was zu senden wäre, `apply` nimmt entgegen, dazwischen ist nichts; CloudKit über `CKSyncEngine` ist als
+nächster Schritt vorgesehen. Geprüft: 276 Tests im Paket, davon 24 neue (Uhr geht bei zurückgestellter
+Gerätezeit nicht rückwärts und übersteht den Neustart, die Textform sortiert wie die Stempel, zwei Geräte ändern
+verschiedene Felder desselben Caches und beides bleibt, der ältere Wert gewinnt auch dann nicht, wenn er später
+ankommt, eine Löschung reist und wird von einer älteren Kopie nicht rückgängig gemacht, eine neuere Änderung
+holt sie dagegen zurück, Empfangenes landet nicht im Ausgang, ein veralteter Stempel räumt den Ausgang nicht,
+Migration aus zwei Listen ohne doppelte Wegpunkte, Entwürfe von Schema 1), und im Simulator der ganze Weg mit
+einer von Hand gebauten Liste im alten Format: Migration beim Start (Notiz, Fund, Favorit und korrigierte
+Koordinaten in der neuen Datei, Wegpunkte mit UUID heraus aus der Liste, Listing-Wegpunkt blieb), die Liste zeigt
+Fund und Favorit aus der neuen Quelle, der Multi zählt beide Wegpunkte, die Detailansicht zeigt „Station 1 ·
+Start · eigener" neben dem Parkplatz aus dem Listing, Löschen hinterlässt den Grabstein und aktualisiert den
+Ausgang. Nicht geprüft: echtes Gerät, iPad, VoiceOver, die Dauer der Migration bei einer Liste mit tausenden
+Caches, und der Abgleich selbst – es gibt noch keinen.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

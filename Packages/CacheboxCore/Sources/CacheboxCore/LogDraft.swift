@@ -135,11 +135,14 @@ public struct LogDraft: Identifiable, Hashable, Codable, Sendable {
     public var uploadedAt: Date?
     /// `GL…`, the log's own code on geocaching.com once it was posted (Cachebox `gcLogReference`).
     public var logReference: String
+    /// Identity across devices, filled when the draft is first saved. The row id cannot do that job: two
+    /// devices count their rows up on their own and would both call their first draft number 1.
+    public var uuid: String
 
     public init(id: Int64 = 0, cacheCode: String, cacheName: String = "", cacheType: CacheType = .other,
                 listName: String = "", date: Date = Date(), type: LogType = .found, text: String = "",
                 foundNumber: Int = 0, usedFavoritePoint: Bool = false, isUploaded: Bool = false,
-                uploadedAt: Date? = nil, logReference: String = "") {
+                uploadedAt: Date? = nil, logReference: String = "", uuid: String = "") {
         self.id = id
         self.cacheCode = cacheCode
         self.cacheName = cacheName
@@ -153,6 +156,7 @@ public struct LogDraft: Identifiable, Hashable, Codable, Sendable {
         self.isUploaded = isUploaded
         self.uploadedAt = uploadedAt
         self.logReference = logReference
+        self.uuid = uuid
     }
 
     /// Only a cache of geocaching.com can be logged there (Cachebox checks the same way).
