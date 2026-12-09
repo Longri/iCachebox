@@ -81,6 +81,8 @@ final class AppState {
     let listRefresh = ListRefresh()
     let mapLibrary = MapLibrary.shared
     let lists = CacheListModel()
+    /// Keeps the user's own data the same on their other devices (CloudKit); off until switched on.
+    let cloud = CloudSync()
     let location = LocationModel()
     /// Details (waypoints, logs, attributes …) of the selected cache, for the cache views and the compass.
     let details = SelectedCacheDetails()
@@ -130,6 +132,9 @@ final class AppState {
         lists.onOpen = { [weak self] in self?.restoreSelection() }
         // every fix is measured against the selected cache (Cachebox `GlobalLocationReceiver.positionChanged`)
         location.onPositionChanged = { [weak self] in self?.checkApproach() }
+        // after the lists are open, so that the migration out of them has run: otherwise the first
+        // upload would carry only half of what the user has
+        cloud.use(lists.userData)
     }
 
     /// Where compass, map arrows, distances and the approach notification point: the chosen waypoint of the

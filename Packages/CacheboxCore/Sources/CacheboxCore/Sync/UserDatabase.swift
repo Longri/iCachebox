@@ -19,8 +19,14 @@ public final class UserDatabase {
     /// Hands out the stamps for local changes and remembers the newest one it has seen.
     public let clock: SyncClock
 
-    /// Schema version in `PRAGMA user_version`. 1: first schema.
-    static let schemaVersion = 1
+    /// Called right after something was changed here and put on the outgoing list, so that a sync can
+    /// send it without being asked. Nothing is called for changes that came in from elsewhere - those
+    /// must not travel back.
+    public var onLocalChange: ((SyncChange) -> Void)?
+
+    /// Schema version in `PRAGMA user_version`. 1: first schema; 2: the system fields CloudKit hands back
+    /// with every record.
+    static let schemaVersion = 2
 
     /// Default place of the file, next to the lists folder rather than inside it: it outlives every list.
     public static func defaultURL(documents: URL) -> URL {
@@ -91,6 +97,7 @@ public final class UserDatabase {
             PRIMARY KEY (entity, id)
         );
         CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS cloud_records (record_name TEXT PRIMARY KEY, system_fields BLOB NOT NULL);
         """
 
     // MARK: - Reading
@@ -188,6 +195,7 @@ public final class UserDatabase {
     private func markPending(_ entity: SyncChange.Entity, _ id: String, _ stamp: SyncStamp) throws {
         try db.prepare("INSERT OR REPLACE INTO pending (entity, id, stamp) VALUES (?, ?, ?)")
             .run([entity.rawValue, id, stamp.text])
+        onLocalChange?(SyncChange(entity: entity, id: id, stamp: stamp))
     }
 
     public func setNote(_ note: String, code: String) throws {
@@ -293,6 +301,34 @@ public final class UserDatabase {
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, stamp = excluded.stamp
                 """).run([key, value, stamp.text])
             try markPending(.setting, key, stamp)
+        }
+    }
+
+    // MARK: - What the server last said about a record
+
+    /// CloudKit's own fields of a record (its change tag above all), kept so that the next save says
+    /// which version it is built on. Without them every second save of the same thing comes back as a
+    /// conflict, and the round trip to resolve it is paid for nothing.
+    public func systemFields(for recordName: String) throws -> Data? {
+        try db.prepare("SELECT system_fields FROM cloud_records WHERE record_name = ?")
+            .first([recordName]) { $0.data(0) } ?? nil
+    }
+
+    public func setSystemFields(_ data: Data, for recordName: String) throws {
+        try db.prepare("INSERT OR REPLACE INTO cloud_records (record_name, system_fields) VALUES (?, ?)")
+            .run([recordName, data])
+    }
+
+    public func removeSystemFields(for recordName: String) throws {
+        try db.prepare("DELETE FROM cloud_records WHERE record_name = ?").run([recordName])
+    }
+
+    /// Forgets everything about the server side: after signing out of iCloud, or when the user wipes the
+    /// cloud copy. The user's own data is untouched - only the memory of what was sent where.
+    public func forgetCloudState() throws {
+        try db.transaction {
+            try db.execute("DELETE FROM cloud_records;")
+            try db.prepare("DELETE FROM sync_state WHERE key <> 'clock'").run()
         }
     }
 

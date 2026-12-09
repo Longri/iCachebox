@@ -14,6 +14,7 @@ struct SettingsView: View {
         @Bindable var map = state.map
         @Bindable var options = state.approach.options
         @Bindable var web = state.web
+        @Bindable var cloud = state.cloud
         List {
             CacheboxListText("Funktionsumfang", isHeader: true)
             Picker(selection: $app.featureLevel) {
@@ -42,6 +43,9 @@ struct SettingsView: View {
                              + "Die Karte behält dabei ihre Zoomstufe und damit ihren Detailgrad, zeigt aber einen "
                              + "kleineren Ausschnitt. Mehr Speicher braucht sie dafür nicht, das Zeichnen einer "
                              + "Kachel dauert aber länger.")
+            CacheboxDivider().cacheboxListDivider()
+            CacheboxListText("Abgleich über iCloud", isHeader: true)
+            cloudSection(cloud)
             CacheboxDivider().cacheboxListDivider()
             CacheboxListText("geocaching.com", isHeader: true)
             Toggle(isOn: $web.isEnabled) {
@@ -144,6 +148,52 @@ struct SettingsView: View {
                 Label("Bei geocaching.com anmelden", systemImage: "person.crop.circle.badge.plus")
             }
             .cacheboxListRow(index: 3)
+        }
+    }
+
+    /// Switch, state and a button to sync right now. Deliberately plain: there is nothing to decide
+    /// here beyond whether this device takes part - what gets synced is fixed, and the merge needs no
+    /// help from the user.
+    @ViewBuilder
+    private func cloudSection(_ cloud: CloudSync) -> some View {
+        Toggle(isOn: Binding(get: { cloud.isEnabled }, set: { cloud.isEnabled = $0 })) {
+            Label("Eigene Daten abgleichen", systemImage: "icloud")
+        }
+        .cacheboxListRow(index: 0)
+        CacheboxListText("Notizen, Funde, Favoriten, korrigierte Koordinaten und eigene Wegpunkte liegen "
+                         + "dann in deiner privaten iCloud und sind auf jedem deiner Geräte gleich. "
+                         + "Caches, Logs und Bilder gehen nicht mit – die holt jedes Gerät selbst von "
+                         + "geocaching.com. Ändern zwei Geräte denselben Cache, bleibt von beiden stehen, "
+                         + "was sie geändert haben.")
+        if cloud.isEnabled {
+            HStack {
+                Label("Stand", systemImage: statusIcon(cloud.status))
+                Spacer()
+                Text(cloud.status.text).foregroundStyle(.secondary)
+            }
+            .cacheboxListRow(index: 1)
+            if cloud.pendingCount > 0 {
+                CacheboxListText("\(cloud.pendingCount) Änderung\(cloud.pendingCount == 1 ? "" : "en") "
+                                 + "noch nicht übertragen.")
+            } else if let last = cloud.lastSync {
+                CacheboxListText("Zuletzt abgeglichen: \(last.formatted(date: .omitted, time: .shortened)).")
+            }
+            Button {
+                cloud.syncNow()
+            } label: {
+                Label("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .cacheboxListRow(index: 2)
+        }
+    }
+
+    private func statusIcon(_ status: CloudSync.Status) -> String {
+        switch status {
+        case .off: "icloud.slash"
+        case .noAccount: "person.crop.circle.badge.exclamationmark"
+        case .starting, .syncing: "arrow.triangle.2.circlepath"
+        case .idle: "checkmark.icloud"
+        case .failed: "exclamationmark.icloud"
         }
     }
 

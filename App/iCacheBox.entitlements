@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Der private Bereich hält, was der Nutzer selbst gesagt hat: Notizen, Funde, eigene Wegpunkte.
+	     Kein öffentlicher Bereich, kein geteilter – die Daten gehören einem Konto allein. -->
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.de.cachebox.prototype</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudKit</string>
+	</array>
+	<!-- CKSyncEngine wird über stille Push-Nachrichten geweckt, wenn ein anderes Gerät etwas ändert. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

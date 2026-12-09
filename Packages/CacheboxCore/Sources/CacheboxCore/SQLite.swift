@@ -93,6 +93,10 @@ final class SQLiteConnection {
                 case let v as Double: sqlite3_bind_double(statement, index, v)
                 case let v as String: sqlite3_bind_text(statement, index, v, -1, Self.transient)
                 case let v as Date: sqlite3_bind_double(statement, index, v.timeIntervalSince1970)
+                case let v as Data:
+                    _ = v.withUnsafeBytes { bytes in
+                        sqlite3_bind_blob(statement, index, bytes.baseAddress, Int32(bytes.count), Self.transient)
+                    }
                 default: sqlite3_bind_text(statement, index, "\(value!)", -1, Self.transient)
                 }
             }
@@ -141,5 +145,9 @@ final class SQLiteConnection {
         func optionalString(_ i: Int32) -> String? { isNull(i) ? nil : string(i) }
         func optionalDouble(_ i: Int32) -> Double? { isNull(i) ? nil : double(i) }
         func date(_ i: Int32) -> Date? { isNull(i) ? nil : Date(timeIntervalSince1970: double(i)) }
+        func data(_ i: Int32) -> Data? {
+            guard let bytes = sqlite3_column_blob(statement, i) else { return nil }
+            return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, i)))
+        }
     }
 }

@@ -54,7 +54,11 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `pending`-Eintrag an), `UserDatabase+Sync.swift` (`pendingChanges`/`clearPending`, `apply` für Cache,
     Wegpunkt und Einstellung, `purgeTombstones`; kein Transport),
     `UserDataMigration.swift` (zieht Notiz/Fund/Favorit/korrigierte Koordinaten und eigene Wegpunkte aus
-    jeder Liste heraus, Flag `userDataMigrated` in deren `info`-Tabelle)
+    jeder Liste heraus, Flag `userDataMigrated` in deren `info`-Tabelle),
+    `CloudRecords.swift` (die Form, die das alles in CloudKit annimmt: `CacheUserData`/`StoredWaypoint`/
+    `StoredSetting` ↔ `CKRecord` mit dem Stempel je Feld **im** Record, `CloudChange`/`CloudUpload` als
+    Sendable-Brücke zwischen Engine und Datenbank, `encodedSystemFields` für den Change-Tag des Servers;
+    kein Netz und keine Engine, also testbar)
   - `Geocaching/` – Anmeldung an der Geocaching-API (OAuth 2.0 mit PKCE, RFC 7636): `GeocachingOAuth.swift`
     (Autorisierungs-URL, Callback lesen, Token- und Refresh-Anfrage, Antwort auswerten – alles ohne Netz und
     damit testbar), `GeocachingTokenStore.swift` (`GeocachingTokens`, Schlüsselbund, Speicher für Tests),
@@ -266,6 +270,11 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     schreibt Beschreibung, Hinweis und Wegpunkte und sagt, was davon neu war),
     `CacheImages.swift` (`CacheImageCache` = NSCache + ImageIO-Vorschauen, `CacheImageThumbnail`,
     `CacheImageGallery` mit `ZoomScrollView` für Pinch und Doppeltipp)
+  - Abgleich über iCloud: `CloudSync.swift` (`CKSyncEngine` auf der privaten Datenbank, Zone `UserData`;
+    Delegate-Methoden `nonisolated`, weil `CKRecord` nicht zwischen Aktoren reisen kann – gelesen und
+    gebaut wird er dort, wo er anfällt, herüber gehen nur `CloudChange`/`CloudUpload`; der Ausgang ist
+    `pending` in der `UserDatabase`, nicht die Liste der Engine; Konflikt `serverRecordChanged` wird
+    feldweise zusammengeführt und neu gesendet). Entitlement `App/iCacheBox.entitlements`
   - Kartendownload: `MapCatalog.swift` (Freizeitkarte-Repository-XML), `MapLibrary.swift` (Hintergrund-`URLSession`,
     MD5-Prüfung, Entpacken nach `Documents/Maps` bzw. `Documents/Themes`), `ZipArchive.swift`, `MapDownloadView.swift`
   - Version `1.0.0.<Commits>`: `MARKETING_VERSION` = 1.0.0, Build-Phase „Version aus Git“ (läuft nach der
@@ -1023,6 +1032,42 @@ Fund und Favorit aus der neuen Quelle, der Multi zählt beide Wegpunkte, die Det
 Start · eigener" neben dem Parkplatz aus dem Listing, Löschen hinterlässt den Grabstein und aktualisiert den
 Ausgang. Nicht geprüft: echtes Gerät, iPad, VoiceOver, die Dauer der Migration bei einer Liste mit tausenden
 Caches, und der Abgleich selbst – es gibt noch keinen.
+
+Abgleich über iCloud (seit 9.12.2026, Schritt 2 von „Sync über iPhone/iPad/Mac"; nicht in Cachebox):
+`CKSyncEngine` (iOS 17) trägt das, was Schritt 1 vorbereitet hat, in die **private** iCloud-Datenbank des
+Nutzers – Mehr › Einstellungen › Abgleich über iCloud, im Auslieferungszustand aus. Die Engine hält
+Change-Tokens, Wiederholungen, Bündelung und Back-off; was entschieden wird, bleibt in `UserDatabase`,
+also ohne Netz prüfbar. Der Ausgang ist die eigene `pending`-Tabelle und nicht die Liste der Engine: die
+liegt in einem Blob, der bei einer Neuinstallation weg ist, unsere steht neben den Daten, von denen sie
+redet. Fehlt der Engine-Stand, geht einmal alles hoch (`markEverythingPending`). Jedes Feld trägt seinen
+Stempel **im** Record mit – CloudKit gibt ganze Records heraus, und ohne die Stempel könnte die
+Gegenseite nur fragen „welcher Record ist neuer" und würde die Notiz wegwerfen, die das andere Gerät eine
+Minute nach dem Fund geschrieben hat. Was der Server zuletzt über einen Record sagte, steht in
+`cloud_records` (Schema 2 der Nutzerdatenbank): ohne diese Systemfelder käme jedes zweite Speichern
+desselben Dings als Konflikt zurück. Kommt doch einer (`serverRecordChanged`), wird die Fassung des
+Servers feldweise eingemischt und auf seinem Record neu gesendet. Abmelden, Kontowechsel oder eine
+gelöschte Zone werfen nur das Wissen über den Server weg (`forgetCloudState`), nie die Daten des Nutzers.
+Nichts von den Caches geht hoch – kein Listing, keine Logs, keine Bilder, nur was der Nutzer selbst gesagt
+hat. **Es fehlt die Capability:** das Entitlement liegt bereit (`App/iCacheBox.entitlements`: iCloud mit
+Container `iCloud.de.cachebox.prototype`, dazu Push für die stillen Weckrufe der Engine), aber das
+Provisioning-Profil kennt beides nicht, und ein Gerätebuild bricht deshalb mit „doesn't include the iCloud
+capability" ab. Das Anlegen ist ein Handgriff in Xcode (Signing & Capabilities › + iCloud mit CloudKit,
++ Push Notifications) – bewusst nicht von hier aus gemacht: es legt im Developer-Konto des Nutzers einen
+CloudKit-Container an, **und den kann Apple nicht wieder löschen**; der Name sollte also der sein, der
+auch in zwei Jahren noch passt (heute steht „prototype" darin, wie in der Bundle-ID). Geprüft: 292 Tests
+im Paket, davon 16 neue (alle Felder hin und zurück, ein nie gesetztes Feld bleibt ungesetzt, eine
+zurückgenommene Korrektur reist als Stempel ohne Wert, ein Wert ohne Stempel wird verworfen, Wegpunkt
+samt UUID und Grabstein, unbekannter Record-Typ wird in Ruhe gelassen, Systemfelder behalten die
+Record-Identität, ein Upload wird darauf gebaut, ein Record-Name findet seine Tabelle allein, **zwei
+Geräte treffen sich durch echte CKRecords hindurch und behalten beide Felder**, Empfangenes geht nicht
+zurück, eine Löschung vom Server räumt auch die Systemfelder, der Ausgang wird nach Record-Name geleert
+und nur mit passendem Stempel, Abmelden behält Daten und Uhr), und im Simulator die Oberfläche:
+Abschnitt da, Schalter an, „Stand: Nicht bei iCloud angemeldet", „4 Änderungen noch nicht übertragen"
+(genau die vier `pending`-Zeilen der Migration), „Jetzt abgleichen" ohne Absturz. **Nicht geprüft: der
+Abgleich selbst.** Im Simulator geht er nicht – dort wird ad-hoc signiert, die Entitlements fehlen also,
+und ein iCloud-Konto ist nicht angemeldet; ein echter Lauf bräuchte das Konto des Nutzers auf zwei
+Geräten. Ebenfalls nicht geprüft: die stillen Push-Nachrichten, das erste Hochladen einer großen
+Datenbestands, Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
