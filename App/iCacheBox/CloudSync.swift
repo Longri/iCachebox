@@ -315,6 +315,17 @@ extension CloudSync: CKSyncEngineDelegate {
             }
             await receive(incoming)
 
+        case .sentDatabaseChanges(let sent):
+            // The zone being put on the list is not the zone existing. Only this says the server took
+            // it - without it a run that silently failed looks exactly like one that worked.
+            for zone in sent.savedZones {
+                Self.log("Zone \(zone.zoneID.zoneName) steht auf dem Server")
+            }
+            for failure in sent.failedZoneSaves {
+                Self.log("Zone \(failure.zone.zoneID.zoneName) abgelehnt: "
+                         + "\(failure.error.code.rawValue) \(failure.error.localizedDescription)")
+            }
+
         case .fetchedDatabaseChanges(let changes):
             // The zone is gone - someone wiped the cloud copy. Keep what is on the device and offer it
             // all again, rather than take the wipe as "the user deleted everything".

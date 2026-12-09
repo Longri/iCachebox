@@ -1068,14 +1068,31 @@ Geräte treffen sich durch echte CKRecords hindurch und behalten beide Felder**,
 zurück, eine Löschung vom Server räumt auch die Systemfelder, der Ausgang wird nach Record-Name geleert
 und nur mit passendem Stempel, Abmelden behält Daten und Uhr), und im Simulator die Oberfläche:
 Abschnitt da, Schalter an, „Stand: Nicht bei iCloud angemeldet", „4 Änderungen noch nicht übertragen"
-(genau die vier `pending`-Zeilen der Migration), „Jetzt abgleichen" ohne Absturz. **Nicht geprüft: der
-Abgleich selbst.** Im Simulator geht er nicht – dort wird ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist
-aus, die App trägt also gar keine Entitlements (nachgesehen: der Gerätebuild hat sie, der Simulator-Build
-nicht), und ein iCloud-Konto ist dort ohnehin nicht angemeldet; ein echter Lauf braucht das Konto des
-Nutzers auf zwei Geräten. Ebenfalls nicht geprüft: die stillen Push-Nachrichten, das erste Hochladen eines
-großen Datenbestands, Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver. Für die erste echte Runde gut
-zu wissen: `CKSyncEngine` legt die Record-Typen im Development-Umfeld beim ersten Speichern selbst an; in
-Production müssen sie später über die CloudKit-Konsole freigegeben werden.
+(genau die vier `pending`-Zeilen der Migration), „Jetzt abgleichen" ohne Absturz. Auf dem iPhone 15 Plus
+des Nutzers läuft bis hierher alles: Einschalten meldet „Container iCloud.de.longri.icachebox, Konto da",
+„Zone UserData wird angelegt", „kein Stand vom Server, alles wird einmal hochgeladen", „bereit, 0 offen" –
+das Entitlement greift also auf echter Hardware und der Erstlauf-Pfad stimmt. **Nicht geprüft ist alles
+danach:** ob die Zone auf dem Server wirklich entsteht (das sagt erst `sentDatabaseChanges`, seit dem
+9.12.2026 ebenfalls im Log), ob Records hoch- und wieder herunterkommen, und vor allem der Fall, für den
+die Stempel da sind – zwei Geräte an demselben Cache. Im Simulator geht davon gar nichts: dort wird
+ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist aus, die App trägt also keine Entitlements (nachgesehen:
+der Gerätebuild hat sie, der Simulator-Build nicht), und ein iCloud-Konto ist dort ohnehin nicht
+angemeldet. Ebenfalls offen: die stillen Push-Nachrichten, das erste Hochladen eines großen Datenbestands,
+Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver. Für die erste echte Runde gut zu wissen:
+`CKSyncEngine` legt die Record-Typen im Development-Umfeld beim ersten Speichern selbst an; in Production
+müssen sie später über die CloudKit-Konsole freigegeben werden.
+
+Was die App in die Konsole sagt (seit 9.12.2026): `CloudSync.log` schreibt jede Station des Abgleichs mit
+`print` – beim Start eine Zeile, ob der Abgleich an oder aus ist (sie allein unterscheidet „der Nutzer hat
+ihn nie eingeschaltet" von „er ist an und bleibt still", was von außen gleich aussieht), dann Container
+und Konto, die Zone und ihre Bestätigung durch den Server, was hochgeht und was ankommt, Konflikte,
+abgelehnte Records mit Fehlercode. Nur Record-Namen (GC-Codes, Wegpunkt-UUIDs, Einstellungsschlüssel) und
+Zahlen, nie der Inhalt einer Notiz. Gelesen wird das auf einem angeschlossenen Gerät mit
+`xcrun devicectl device process launch --device <UDID> --console --terminate-existing de.longri.icachebox`;
+`log stream --device-name` gibt es in heutigem macOS nicht mehr. Dafür bittet `iCacheBoxApp.init` um
+Zeilenpufferung (`setvbuf(stdout, nil, _IOLBF, 0)`): an einer Konsole ist stdout eine Pipe, die C-Bibliothek
+puffert dann in Blöcken von Kilobytes, und kurze Diagnosezeilen bleiben minutenlang darin stehen – beim
+ersten Versuch kam deshalb keine einzige an und beim Beenden der App waren sie ganz weg.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
