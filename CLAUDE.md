@@ -1048,19 +1048,18 @@ desselben Dings als Konflikt zurück. Kommt doch einer (`serverRecordChanged`), 
 Servers feldweise eingemischt und auf seinem Record neu gesendet. Abmelden, Kontowechsel oder eine
 gelöschte Zone werfen nur das Wissen über den Server weg (`forgetCloudState`), nie die Daten des Nutzers.
 Nichts von den Caches geht hoch – kein Listing, keine Logs, keine Bilder, nur was der Nutzer selbst gesagt
-hat. **Es fehlt die Capability:** das Entitlement liegt bereit (`App/iCacheBox.entitlements`: iCloud mit
-Container `iCloud.de.longri.icachebox` – der Name steht nur dort, `CKContainer.default()` nimmt ihn
-sich –, dazu Push für die stillen Weckrufe der Engine), aber das
-Provisioning-Profil kennt beides nicht, und ein Gerätebuild bricht deshalb mit „doesn't include the iCloud
-capability" ab. Das Anlegen ist ein Handgriff in Xcode (Signing & Capabilities › + iCloud mit CloudKit,
-+ Push Notifications) – bewusst nicht von hier aus gemacht: es legt im Developer-Konto des Nutzers einen
-CloudKit-Container an, **und den kann Apple nicht wieder löschen**. Eben deshalb heißt die App seit dem
-9.12.2026 `de.longri.icachebox` statt `de.cachebox.prototype` und der Container `iCloud.de.longri.icachebox`:
-ein Name, der bleiben kann. Die Umbenennung macht die App für iOS zu einer **neuen** App – eigener
-Dateibereich (Listen, Karten, Bilder, `UserData.db3`), eigener Schlüsselbund-Zugriff (die Anmeldung bei
-geocaching.com muss einmal neu gemacht werden, die Service-Namen `de.team-cachebox.icachebox.geocaching`
-bleiben, nur die Access-Group wandert mit der App-ID), eigene Standort- und Mitteilungsfreigabe; eine
-bereits installierte alte Fassung bleibt daneben stehen und muss von Hand gelöscht werden. Geprüft: 292 Tests
+hat. Das Entitlement steht in `App/iCacheBox.entitlements` (iCloud mit Container
+`iCloud.de.longri.icachebox` – der Name steht **nur** dort, `CKContainer.default()` nimmt ihn sich –, dazu
+Push für die stillen Weckrufe der Engine), und der Container ist am 9.12.2026 angelegt worden: das Profil
+`iOS Team Provisioning Profile: de.longri.icachebox` (Team F2US4NE4MH, 365 Tage) führt
+`com.apple.developer.icloud-container-identifiers`, `icloud-services` und `aps-environment`, der
+Gerätebuild signiert damit durch. Weil ein CloudKit-Container **nie wieder gelöscht werden kann**, heißt
+die App seit demselben Tag `de.longri.icachebox` statt `de.cachebox.prototype` – ein Name, der bleiben
+kann. Die Umbenennung macht die App für iOS zu einer **neuen** App: eigener Dateibereich (Listen, Karten,
+Bilder, `UserData.db3`), eigener Schlüsselbund-Zugriff (die Anmeldung bei geocaching.com muss einmal neu
+gemacht werden, die Service-Namen `de.team-cachebox.icachebox.geocaching` bleiben, nur die Access-Group
+wandert mit der App-ID), eigene Standort- und Mitteilungsfreigabe; eine installierte alte Fassung bleibt
+daneben stehen und muss von Hand gelöscht werden. Geprüft: 292 Tests
 im Paket, davon 16 neue (alle Felder hin und zurück, ein nie gesetztes Feld bleibt ungesetzt, eine
 zurückgenommene Korrektur reist als Stempel ohne Wert, ein Wert ohne Stempel wird verworfen, Wegpunkt
 samt UUID und Grabstein, unbekannter Record-Typ wird in Ruhe gelassen, Systemfelder behalten die
@@ -1070,10 +1069,13 @@ zurück, eine Löschung vom Server räumt auch die Systemfelder, der Ausgang wir
 und nur mit passendem Stempel, Abmelden behält Daten und Uhr), und im Simulator die Oberfläche:
 Abschnitt da, Schalter an, „Stand: Nicht bei iCloud angemeldet", „4 Änderungen noch nicht übertragen"
 (genau die vier `pending`-Zeilen der Migration), „Jetzt abgleichen" ohne Absturz. **Nicht geprüft: der
-Abgleich selbst.** Im Simulator geht er nicht – dort wird ad-hoc signiert, die Entitlements fehlen also,
-und ein iCloud-Konto ist nicht angemeldet; ein echter Lauf bräuchte das Konto des Nutzers auf zwei
-Geräten. Ebenfalls nicht geprüft: die stillen Push-Nachrichten, das erste Hochladen einer großen
-Datenbestands, Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver.
+Abgleich selbst.** Im Simulator geht er nicht – dort wird ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist
+aus, die App trägt also gar keine Entitlements (nachgesehen: der Gerätebuild hat sie, der Simulator-Build
+nicht), und ein iCloud-Konto ist dort ohnehin nicht angemeldet; ein echter Lauf braucht das Konto des
+Nutzers auf zwei Geräten. Ebenfalls nicht geprüft: die stillen Push-Nachrichten, das erste Hochladen eines
+großen Datenbestands, Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver. Für die erste echte Runde gut
+zu wissen: `CKSyncEngine` legt die Record-Typen im Development-Umfeld beim ersten Speichern selbst an; in
+Production müssen sie später über die CloudKit-Konsole freigegeben werden.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
