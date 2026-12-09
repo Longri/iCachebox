@@ -6,7 +6,7 @@
 	     Kein öffentlicher Bereich, kein geteilter – die Daten gehören einem Konto allein. -->
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
-		<string>iCloud.de.cachebox.prototype</string>
+		<string>iCloud.de.longri.icachebox</string>
 	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>

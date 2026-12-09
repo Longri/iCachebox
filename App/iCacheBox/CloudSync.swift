@@ -56,16 +56,21 @@ final class CloudSync {
     }
 
     private let defaults: UserDefaults
-    private let container: CKContainer
     private var userData: UserDatabase?
     private var engine: CKSyncEngine?
 
     /// `CKContainer.default()` is the container named first in the entitlement, so the name lives in
     /// exactly one place. Writing it here as well would be a second truth that can drift, and a
     /// container the entitlement does not grant fails at run time with nothing much to go on.
+    ///
+    /// Asked for on first use, not at startup: a build whose entitlement is missing the container
+    /// would otherwise fall over as the app launches, instead of when the user reaches for the switch.
+    @ObservationIgnored private lazy var container: CKContainer = given ?? .default()
+    private let given: CKContainer?
+
     init(defaults: UserDefaults = .standard, container: CKContainer? = nil) {
         self.defaults = defaults
-        self.container = container ?? .default()
+        given = container
         isEnabled = defaults.bool(forKey: Self.enabledKey)
     }
 

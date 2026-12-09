@@ -1049,13 +1049,18 @@ Servers feldweise eingemischt und auf seinem Record neu gesendet. Abmelden, Kont
 gelöschte Zone werfen nur das Wissen über den Server weg (`forgetCloudState`), nie die Daten des Nutzers.
 Nichts von den Caches geht hoch – kein Listing, keine Logs, keine Bilder, nur was der Nutzer selbst gesagt
 hat. **Es fehlt die Capability:** das Entitlement liegt bereit (`App/iCacheBox.entitlements`: iCloud mit
-Container `iCloud.de.cachebox.prototype` – der Name steht nur dort, `CKContainer.default()` nimmt ihn
+Container `iCloud.de.longri.icachebox` – der Name steht nur dort, `CKContainer.default()` nimmt ihn
 sich –, dazu Push für die stillen Weckrufe der Engine), aber das
 Provisioning-Profil kennt beides nicht, und ein Gerätebuild bricht deshalb mit „doesn't include the iCloud
 capability" ab. Das Anlegen ist ein Handgriff in Xcode (Signing & Capabilities › + iCloud mit CloudKit,
 + Push Notifications) – bewusst nicht von hier aus gemacht: es legt im Developer-Konto des Nutzers einen
-CloudKit-Container an, **und den kann Apple nicht wieder löschen**; der Name sollte also der sein, der
-auch in zwei Jahren noch passt (heute steht „prototype" darin, wie in der Bundle-ID). Geprüft: 292 Tests
+CloudKit-Container an, **und den kann Apple nicht wieder löschen**. Eben deshalb heißt die App seit dem
+9.12.2026 `de.longri.icachebox` statt `de.cachebox.prototype` und der Container `iCloud.de.longri.icachebox`:
+ein Name, der bleiben kann. Die Umbenennung macht die App für iOS zu einer **neuen** App – eigener
+Dateibereich (Listen, Karten, Bilder, `UserData.db3`), eigener Schlüsselbund-Zugriff (die Anmeldung bei
+geocaching.com muss einmal neu gemacht werden, die Service-Namen `de.team-cachebox.icachebox.geocaching`
+bleiben, nur die Access-Group wandert mit der App-ID), eigene Standort- und Mitteilungsfreigabe; eine
+bereits installierte alte Fassung bleibt daneben stehen und muss von Hand gelöscht werden. Geprüft: 292 Tests
 im Paket, davon 16 neue (alle Felder hin und zurück, ein nie gesetztes Feld bleibt ungesetzt, eine
 zurückgenommene Korrektur reist als Stempel ohne Wert, ein Wert ohne Stempel wird verworfen, Wegpunkt
 samt UUID und Grabstein, unbekannter Record-Typ wird in Ruhe gelassen, Systemfelder behalten die
