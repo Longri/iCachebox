@@ -1049,7 +1049,8 @@ Servers feldweise eingemischt und auf seinem Record neu gesendet. Abmelden, Kont
 gelöschte Zone werfen nur das Wissen über den Server weg (`forgetCloudState`), nie die Daten des Nutzers.
 Nichts von den Caches geht hoch – kein Listing, keine Logs, keine Bilder, nur was der Nutzer selbst gesagt
 hat. **Es fehlt die Capability:** das Entitlement liegt bereit (`App/iCacheBox.entitlements`: iCloud mit
-Container `iCloud.de.cachebox.prototype`, dazu Push für die stillen Weckrufe der Engine), aber das
+Container `iCloud.de.cachebox.prototype` – der Name steht nur dort, `CKContainer.default()` nimmt ihn
+sich –, dazu Push für die stillen Weckrufe der Engine), aber das
 Provisioning-Profil kennt beides nicht, und ein Gerätebuild bricht deshalb mit „doesn't include the iCloud
 capability" ab. Das Anlegen ist ein Handgriff in Xcode (Signing & Capabilities › + iCloud mit CloudKit,
 + Push Notifications) – bewusst nicht von hier aus gemacht: es legt im Developer-Konto des Nutzers einen

@@ -56,15 +56,21 @@ final class CloudSync {
     }
 
     private let defaults: UserDefaults
-    private let containerID: String
+    private let container: CKContainer
     private var userData: UserDatabase?
     private var engine: CKSyncEngine?
 
-    init(defaults: UserDefaults = .standard, containerID: String = "iCloud.de.cachebox.prototype") {
+    /// `CKContainer.default()` is the container named first in the entitlement, so the name lives in
+    /// exactly one place. Writing it here as well would be a second truth that can drift, and a
+    /// container the entitlement does not grant fails at run time with nothing much to go on.
+    init(defaults: UserDefaults = .standard, container: CKContainer? = nil) {
         self.defaults = defaults
-        self.containerID = containerID
+        self.container = container ?? .default()
         isEnabled = defaults.bool(forKey: Self.enabledKey)
     }
+
+    /// Names the container, for the settings page and for finding one's way around a log.
+    var containerName: String { container.containerIdentifier ?? "unbekannt" }
 
     /// Hands over the database to sync and starts if the user switched it on. Called once the lists are
     /// open, because the migration out of them must have run first - otherwise the first upload would
@@ -83,7 +89,6 @@ final class CloudSync {
     private func start() {
         guard let userData, engine == nil else { return }
         status = .starting
-        let container = CKContainer(identifier: containerID)
         Task {
             let available = await accountIsAvailable(container)
             guard available else {
@@ -102,7 +107,7 @@ final class CloudSync {
 
             // The zone has to exist before anything can go into it. Asking for it again is free: the
             // engine drops a zone that is already there.
-            if defaults.string(forKey: Self.zoneKey) != containerID {
+            if defaults.string(forKey: Self.zoneKey) != containerName {
                 engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudRecord.zoneID))])
             }
             // No state kept means this device has never talked to the server, or was reset: everything
@@ -225,7 +230,7 @@ final class CloudSync {
 
     fileprivate func saveState(_ serialization: CKSyncEngine.State.Serialization?) {
         guard let userData else { return }
-        defaults.set(containerID, forKey: Self.zoneKey)
+        defaults.set(containerName, forKey: Self.zoneKey)
         try? Self.writeState(serialization, into: userData)
     }
 
