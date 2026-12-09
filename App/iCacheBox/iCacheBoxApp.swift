@@ -5,6 +5,13 @@ import UIKit
 struct iCacheBoxApp: App {
     @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
+    init() {
+        // Attached to a console on a real device (`devicectl … --console`), stdout is a pipe, and the
+        // C library then buffers in blocks of a few kilobytes: short diagnostic lines sit there for
+        // minutes and are lost outright if the app is killed. Line buffering sends each one at once.
+        setvbuf(stdout, nil, _IOLBF, 0)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

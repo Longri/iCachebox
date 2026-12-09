@@ -86,6 +86,10 @@ final class CloudSync {
             Task { @MainActor in self?.send(change) }
         }
         updatePendingCount()
+        // Said at every launch, switch on or off: on a device that is not here, this one line
+        // separates "the user has not switched it on" from "it is on but nothing happens".
+        Self.log("Abgleich \(isEnabled ? "an" : "aus"), Datenbank \(userData == nil ? "fehlt" : "da"), "
+                 + "\(pendingCount) offen")
         if isEnabled { start() }
     }
 
@@ -96,6 +100,7 @@ final class CloudSync {
         status = .starting
         Task {
             let available = await accountIsAvailable(container)
+            Self.log("Container \(containerName), Konto \(available ? "da" : "fehlt")")
             guard available else {
                 status = .noAccount
                 return
@@ -113,12 +118,17 @@ final class CloudSync {
             // The zone has to exist before anything can go into it. Asking for it again is free: the
             // engine drops a zone that is already there.
             if defaults.string(forKey: Self.zoneKey) != containerName {
+                Self.log("Zone \(CloudRecord.zoneName) wird angelegt")
                 engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudRecord.zoneID))])
             }
             // No state kept means this device has never talked to the server, or was reset: everything
             // it holds has to go up once, not just what changed since.
-            if serialization == nil { try? userData.markEverythingPending() }
+            if serialization == nil {
+                Self.log("kein Stand vom Server, alles wird einmal hochgeladen")
+                try? userData.markEverythingPending()
+            }
             queueEverythingPending()
+            Self.log("bereit, \(pendingCount) offen")
             status = .idle
         }
     }
@@ -151,6 +161,7 @@ final class CloudSync {
                 lastSync = Date()
                 status = .idle
             } catch {
+                Self.log("Abgleich fehlgeschlagen: \(error)")
                 status = .failed(Self.message(for: error))
             }
             updatePendingCount()
@@ -178,6 +189,13 @@ final class CloudSync {
 
     private func updatePendingCount() {
         pendingCount = (try? userData?.pendingCount()) ?? 0
+    }
+
+    /// A line in the console, for finding out what the engine did on a device that is not here.
+    /// Record names (GC codes, waypoint UUIDs, settings keys) and counts only - never what the user
+    /// wrote. Same style as the rest of the app's diagnostics.
+    nonisolated static func log(_ message: String) {
+        print("iCloud: \(message)")
     }
 
     private static func recordID(_ name: String) -> CKRecord.ID {
@@ -208,10 +226,15 @@ final class CloudSync {
 
     fileprivate func receive(_ changes: [CloudChange]) {
         guard let userData, !changes.isEmpty else { return }
-        try? userData.transaction {
-            for change in changes {
-                try userData.apply(change)
+        Self.log("empfangen: \(changes.map(\.recordName).joined(separator: ", "))")
+        do {
+            try userData.transaction {
+                for change in changes {
+                    try userData.apply(change)
+                }
             }
+        } catch {
+            Self.log("empfangenes konnte nicht geschrieben werden: \(error)")
         }
         lastSync = Date()
     }
@@ -220,7 +243,8 @@ final class CloudSync {
     /// meantime: `clearPending` compares the stamp, so a change made while the upload was in flight
     /// stays on the list.
     fileprivate func sent(_ records: [(name: String, stamp: SyncStamp?, systemFields: Data)]) {
-        guard let userData else { return }
+        guard let userData, !records.isEmpty else { return }
+        Self.log("gesendet: \(records.map(\.name).joined(separator: ", "))")
         try? userData.transaction {
             for record in records {
                 try userData.setSystemFields(record.systemFields, for: record.name)
@@ -273,6 +297,7 @@ extension CloudSync: CKSyncEngineDelegate {
             case .signIn:
                 await note(.idle)
             case .signOut, .switchAccounts:
+                Self.log("Konto gewechselt oder abgemeldet, Serverstand wird vergessen")
                 // Another account's data must not mix with this one's, and ours must not be pushed into
                 // theirs. The user's own data stays on the device, only the memory of the server goes.
                 await reset()
@@ -294,6 +319,7 @@ extension CloudSync: CKSyncEngineDelegate {
             // The zone is gone - someone wiped the cloud copy. Keep what is on the device and offer it
             // all again, rather than take the wipe as "the user deleted everything".
             if !changes.deletions.isEmpty {
+                Self.log("Zone auf dem Server weg, es wird von vorn begonnen")
                 await reset()
             }
 
@@ -341,8 +367,13 @@ extension CloudSync: CKSyncEngineDelegate {
             guard case .saveRecord(let id) = change else { continue }
             if uploads[id.recordName] != nil { wanted.append(change) } else { gone.append(change) }
         }
-        if !gone.isEmpty { await syncEngine.state.remove(pendingRecordZoneChanges: gone) }
+        if !gone.isEmpty {
+            Self.log("nicht mehr vorhanden, wird nicht gesendet: \(gone.count)")
+            await syncEngine.state.remove(pendingRecordZoneChanges: gone)
+        }
         guard !wanted.isEmpty else { return nil }
+        Self.log("geht hoch: \(names.prefix(10).joined(separator: ", "))"
+                 + (names.count > 10 ? " … (\(names.count))" : ""))
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: wanted) { uploads[$0.recordName]?.makeRecord() }
     }
 
@@ -357,18 +388,20 @@ extension CloudSync: CKSyncEngineDelegate {
         for failure in failures {
             switch failure.error.code {
             case .serverRecordChanged:
+                Self.log("Konflikt bei \(failure.record.recordID.recordName), wird zusammengeführt")
                 guard let server = failure.error.userInfo[CKRecordChangedErrorServerRecordKey] as? CKRecord,
                       let change = CloudChange(server) else { continue }
                 merged.append(change)
                 retry.append(.saveRecord(server.recordID))
             case .zoneNotFound, .userDeletedZone:
+                Self.log("Zone fehlt beim Senden")
                 reset = true
             case .unknownItem:
                 break
             case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited:
                 retry.append(.saveRecord(failure.record.recordID))
             default:
-                break
+                Self.log("abgelehnt: \(failure.record.recordID.recordName) – \(failure.error.code.rawValue) \(failure.error.localizedDescription)")
             }
         }
         if !merged.isEmpty { await receive(merged) }
