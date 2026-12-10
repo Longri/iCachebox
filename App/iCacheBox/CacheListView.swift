@@ -149,7 +149,11 @@ struct CacheListView: View {
                         let isSelected = row.cache.code == state.selectedCache?.code
                         CacheRowView(row: row, heading: state.location.heading, isDevice: lists.referenceIsDevice)
                             .contentShape(Rectangle())
-                            .onTapGesture { state.select(row.cache) }
+                            .onTapGesture {
+                                // A row is a tap gesture, not a button, so no style reaches it.
+                                CacheboxHaptics.tap()
+                                state.select(row.cache)
+                            }
                             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                             .cacheboxListRow(index: index, isSelected: isSelected)
                             .swipeActions(edge: .leading) {

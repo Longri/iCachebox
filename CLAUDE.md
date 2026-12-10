@@ -1200,7 +1200,11 @@ Geprüft auf dem iPhone 15 Plus: zehn Drücke, zehn ausgelöste Stöße, vom Nut
 vorher null bei zehn Drücken. Im Simulator geprüft: alle vier Stufen im Menü, „Stark" bleibt in der
 Zeile stehen, nach dem Beenden steht `haptics.strength = heavy` in den Einstellungen; die getauschten
 Stile ändern nichts am Aussehen (Menü, Untermenü mit schwarzem Zurück-Pfeil, Parkplatz-Dialog mit
-„Abbruch"). Nicht geprüft: Knöpfe außerhalb der Cachebox-Seiten, Menüs und Dialoge (Karte, Kompass, Detailansicht
+„Abbruch"). Zwei Stellen sind gar keine Knöpfe und haben ihren Stoß deshalb direkt: eine Zeile der Cacheliste
+(`onTapGesture`) und die Auswahl eines Caches auf der Karte (`mapView(_:didSelect:)` – das ist MapKit,
+da ist kein SwiftUI im Spiel). Beim Marker ist nachgesehen, dass die App nirgends selbst eine Annotation
+auswählt außer beim Tipp neben ein Symbol, sonst käme ein Stoß ohne Fingerdruck.
+Nicht geprüft: Knöpfe außerhalb der Cachebox-Seiten, Menüs und Dialoge (Kompass, Detailansicht
 – dort greift der Stil nur, wo `cacheboxPage`/`cacheboxListRow` oder einer der Spezialstile gesetzt ist;
 global gesetzt nähme ein eigener Stil jedem Systemknopf sein Aussehen), das grüne Aufblitzen am Gerät
 (nur im Code belegt), ob sich die vier Stufen

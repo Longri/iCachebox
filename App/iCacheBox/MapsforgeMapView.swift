@@ -466,6 +466,8 @@ struct MapsforgeMapView: UIViewRepresentable {
 
         /// The bubble content is built only for the tapped marker, not for every one on the screen.
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+            // Picking a marker is MapKit's doing, with no SwiftUI button anywhere in it.
+            CacheboxHaptics.tap()
             guard let annotation = view.annotation as? MarkerAnnotation else { return }
             let here = position?.coordinate
             let host: UIHostingController<AnyView>
