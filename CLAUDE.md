@@ -1172,10 +1172,24 @@ bricht nach Minuten ab („The connection was invalidated"), und alles danach is
 Mitschnitt mit null Haptik-Zeilen führte deshalb zu dem falschen Schluss, der Code laufe nicht. Eine
 Diagnose mit eigenem Schalter kann außerdem selbst der Grund für ihr Schweigen sein. Belastbar war erst
 eine Zähldatei im Dokumentordner, die `devicectl device copy from` jederzeit holt.
+Stärke einstellbar (Mehr › Einstellungen › Rückmeldung › „Haptik der Knöpfe"): Aus, Niedrig, Mittel,
+Stark; die Wahl löst gleich einen Stoß dieser Stärke aus, sonst wählt man blind. Der Picker hing zuerst
+an einem selbstgebauten Binding auf UserDefaults – das schreibt den Wert, sagt SwiftUI aber nichts, die
+Zeile wurde nie neu gebaut und zeigte weiter „Mittel". Jetzt `@AppStorage`.
+Stumm blieben danach noch drei Ecken, jede aus eigenem Grund: der Zurück-Pfeil im Untermenü trug
+`.buttonStyle(.plain)`, die Dialogknöpfe (Parkplatz, „Abbruch") tragen `CacheboxButtonStyle`, und eine
+Wischgeste über einen Hauptknopf ist gar kein Knopfdruck – sie führt eine Funktion aus, ohne je durch
+einen Button zu laufen. Statt das Muster in jedem Stil zu wiederholen (und dabei jedes Mal einen zu
+vergessen), liegt es jetzt in `CacheboxPressed`, in das jeder Cachebox-Stil seinen Inhalt wickelt;
+ein ausgegrauter Menüeintrag bleibt still.
 Geprüft auf dem iPhone 15 Plus: zehn Drücke, zehn ausgelöste Stöße, vom Nutzer als spürbar bestätigt;
-vorher null bei zehn Drücken. Nicht geprüft: das grüne Aufblitzen am Gerät (nur im Code belegt), iPad
-(hat keine Taptic Engine, dort wirken nur Dimmen und Blitzen), Verhalten bei abgeschalteter
-Systemhaptik oder im Energiesparmodus, VoiceOver.
+vorher null bei zehn Drücken. Im Simulator geprüft: alle vier Stufen im Menü, „Stark" bleibt in der
+Zeile stehen, nach dem Beenden steht `haptics.strength = heavy` in den Einstellungen; die getauschten
+Stile ändern nichts am Aussehen (Menü, Untermenü mit schwarzem Zurück-Pfeil, Parkplatz-Dialog mit
+„Abbruch"). Nicht geprüft: das grüne Aufblitzen am Gerät (nur im Code belegt), ob sich die vier Stufen
+in der Hand wirklich unterscheiden (der Simulator hat keine Taptic Engine), iPad (hat ebenfalls keine,
+dort wirken nur Dimmen und Blitzen), Verhalten bei abgeschalteter Systemhaptik oder im
+Energiesparmodus, VoiceOver.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
