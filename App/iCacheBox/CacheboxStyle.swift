@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Colors and shapes of the Cachebox day skin (`skins/default/day`: `skin.json` and the sprites `listrec-*`,
 // `activity-back`, `dialog-*`, `menu-divider`). The views drawn with them stay light in dark mode, as Cachebox shows
@@ -130,15 +131,39 @@ extension View {
     }
 }
 
+/// The short tap under a finger. Driven through UIKit rather than SwiftUI's `sensoryFeedback`,
+/// which never fired here: inside a ButtonStyle it is rebuilt around every press and so never sees
+/// the change it watches. The generator is kept alive, which also keeps the delay short.
+@MainActor
+enum CacheboxHaptics {
+    private static let generator = UIImpactFeedbackGenerator(style: .medium)
+
+    static func tap() {
+        generator.impactOccurred()
+    }
+}
+
 /// Gives a button a short tap under the finger and dims it while held. The label is passed through
 /// untouched, so a row keeps the look it has in the list.
 struct CacheboxTapStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.55 : 1)
-            // only on the way down: a tap on release as well would feel like two presses
-            .sensoryFeedback(.impact(weight: .medium), trigger: configuration.isPressed) { _, pressed in
-                pressed
-            }
+        Pressable(configuration: configuration)
+    }
+
+    /// A view of its own, and that is the whole point: `makeBody` is called afresh around every
+    /// press, so a change handler written there never sees a change - it is a new handler each time.
+    /// Measured on the phone: the style was built, the handler never fired once. A nested view keeps
+    /// its identity across those rebuilds, so `onChange` works as expected.
+    private struct Pressable: View {
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.55 : 1)
+                // only on the way down: a tap on release as well would feel like two presses
+                .onChange(of: configuration.isPressed) { _, pressed in
+                    if pressed { CacheboxHaptics.tap() }
+                }
+        }
     }
 }

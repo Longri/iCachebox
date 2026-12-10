@@ -316,7 +316,7 @@ struct MainButtonView: View {
                 MainMenuView(button: button, kind: kind)
                     .presentationCompactAdaptation(.popover)
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: feedback)
+            .onChange(of: feedback) { _, _ in CacheboxHaptics.tap() }
             .accessibilityElement()
             .accessibilityLabel(button.title)
             .accessibilityValue(isActive ? state.view.title : "")
@@ -392,6 +392,8 @@ struct MainButtonView: View {
 
     /// Cachebox `GestureButton.onClickListener`.
     private func tap() {
+        // Cachebox answers every press of a main button, not only a long one.
+        CacheboxHaptics.tap()
         if isActive {
             menu = .compound
         } else if let last = state.lastViews[button] {
