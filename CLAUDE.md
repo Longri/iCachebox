@@ -1176,7 +1176,21 @@ Stärke einstellbar (Mehr › Einstellungen › Rückmeldung › „Haptik der K
 Stark; die Wahl löst gleich einen Stoß dieser Stärke aus, sonst wählt man blind. Der Picker hing zuerst
 an einem selbstgebauten Binding auf UserDefaults – das schreibt den Wert, sagt SwiftUI aber nichts, die
 Zeile wurde nie neu gebaut und zeigte weiter „Mittel". Jetzt `@AppStorage`.
-Stumm blieben danach noch drei Ecken, jede aus eigenem Grund: der Zurück-Pfeil im Untermenü trug
+Der Weg über `ButtonStyle` war von Anfang an der falsche und hat vier Runden gekostet: Er beobachtet
+einen Druck (`isPressed`), und dieser Druck kommt in einer `List` nie an – gemessen mit einer
+`print`-Zeile und `simctl launch --console-pty`, wo die Konsole anders als bei `devicectl` nicht
+abreißt: Ein Tipp auf eine Listenzeile ergab **null** Zeilen, während die Menüs, die ihren Stil direkt
+am Knopf tragen, antworteten. Weder ein anderer Auslöser (`onChange` → `onAppear`-Overlay) noch eine
+andere Reihenfolge der Modifier half. `CacheboxTapStyle` ist deshalb jetzt ein `PrimitiveButtonStyle`:
+Er fasst die Aktion selbst an (`configuration.trigger()`), statt auf einen Druck zu warten – das Einzige,
+was sicher läuft. Gemessen: fünf Tipps über Hauptknopf, Menü, Untermenü, Dialog und Listenzeile ergaben
+genau fünf Stöße, keiner doppelt (die Spezialstile `CacheboxRowStyle` und `CacheboxButtonStyle` tragen
+ihre eigene Erkennung über ein `onAppear`-Overlay und kommen sich damit nicht ins Gehege).
+Die Zeilen auf „Mehr" sind `NavigationLink`s und damit gar keine Knöpfe – kein Stil erreicht sie. Eine
+Geste darüberzulegen ist keine Lösung: ausprobiert, und die Zeilen gingen überhaupt nicht mehr auf, weil
+die Geste die Navigation verschluckte (im Simulator gesehen, bevor es ausgeliefert wurde). Der Stoß
+hängt dort am Erscheinen der Zielseite (`cacheboxArrival`).
+Stumm blieben außerdem drei Ecken, jede aus eigenem Grund: der Zurück-Pfeil im Untermenü trug
 `.buttonStyle(.plain)`, die Dialogknöpfe (Parkplatz, „Abbruch") tragen `CacheboxButtonStyle`, und eine
 Wischgeste über einen Hauptknopf ist gar kein Knopfdruck – sie führt eine Funktion aus, ohne je durch
 einen Button zu laufen. Statt das Muster in jedem Stil zu wiederholen (und dabei jedes Mal einen zu
@@ -1186,7 +1200,10 @@ Geprüft auf dem iPhone 15 Plus: zehn Drücke, zehn ausgelöste Stöße, vom Nut
 vorher null bei zehn Drücken. Im Simulator geprüft: alle vier Stufen im Menü, „Stark" bleibt in der
 Zeile stehen, nach dem Beenden steht `haptics.strength = heavy` in den Einstellungen; die getauschten
 Stile ändern nichts am Aussehen (Menü, Untermenü mit schwarzem Zurück-Pfeil, Parkplatz-Dialog mit
-„Abbruch"). Nicht geprüft: das grüne Aufblitzen am Gerät (nur im Code belegt), ob sich die vier Stufen
+„Abbruch"). Nicht geprüft: Knöpfe außerhalb der Cachebox-Seiten, Menüs und Dialoge (Karte, Kompass, Detailansicht
+– dort greift der Stil nur, wo `cacheboxPage`/`cacheboxListRow` oder einer der Spezialstile gesetzt ist;
+global gesetzt nähme ein eigener Stil jedem Systemknopf sein Aussehen), das grüne Aufblitzen am Gerät
+(nur im Code belegt), ob sich die vier Stufen
 in der Hand wirklich unterscheiden (der Simulator hat keine Taptic Engine), iPad (hat ebenfalls keine,
 dort wirken nur Dimmen und Blitzen), Verhalten bei abgeschalteter Systemhaptik oder im
 Energiesparmodus, VoiceOver.

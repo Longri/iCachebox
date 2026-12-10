@@ -65,7 +65,11 @@ extension View {
     /// A row of a plain `List` on its Cachebox box, with a little green between the boxes; at least 44 pt high, also
     /// in a list with a lower `defaultMinListRowHeight` (for `cacheboxListDivider`).
     func cacheboxListRow(index: Int, isSelected: Bool = false, flashes: Bool = false) -> some View {
-        frame(minHeight: 32)
+        // The style goes first, closest to the button. Set after the listRow modifiers it never
+        // reached the button in the row - measured: every list button stayed silent while the
+        // menus, which carry their style directly, already answered.
+        buttonStyle(CacheboxTapStyle())
+            .frame(minHeight: 32)
             .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 12))
             .listRowSeparator(.hidden)
             .listRowBackground(
@@ -73,9 +77,6 @@ extension View {
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
             )
-            // Also here, not only on the page: a style set on the List did not reach the buttons
-            // inside its rows, so "sync now" and its like stayed silent.
-            .buttonStyle(CacheboxTapStyle())
     }
 
     /// A `CacheboxDivider` as a row of a plain `List`; needs a low `defaultMinListRowHeight` to stay thin.
@@ -205,20 +206,33 @@ struct CacheboxPressed<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        content
-            // only on the way down: a tap on release as well would feel like two presses
-            .onChange(of: isPressed) { _, pressed in
-                if pressed, isEnabled { CacheboxHaptics.tap() }
+        content.overlay {
+            if isPressed, isEnabled {
+                // An empty view that exists only while the finger is down, and its arrival is the
+                // signal. `onChange` was the obvious way and never fired once: it needs a previous
+                // value to compare against, and a style body is built afresh around every press, so
+                // it never has one. `onAppear` needs no history. Measured, not assumed: with
+                // onChange, a tap on a list row produced nothing at all.
+                Color.clear
+                    .allowsHitTesting(false)
+                    .onAppear { CacheboxHaptics.tap() }
             }
+        }
     }
 }
 
-/// Gives a button a short tap under the finger and dims it while held. The label is passed through
-/// untouched, so a row keeps the look it has in the list.
-struct CacheboxTapStyle: ButtonStyle {
+/// Gives a button a short tap under the finger. A `PrimitiveButtonStyle`, not a `ButtonStyle`,
+/// because it takes hold of the action itself instead of watching for a press: watching failed in
+/// every list on the way, measured rather than guessed - a tap on a list row produced nothing at
+/// all, while the menus, whose style sits directly on the button, answered. The action is the one
+/// thing that is certain to run.
+struct CacheboxTapStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        CacheboxPressed(isPressed: configuration.isPressed) {
-            configuration.label.opacity(configuration.isPressed ? 0.55 : 1)
-        }
+        configuration.label
+            .contentShape(Rectangle())
+            .onTapGesture {
+                CacheboxHaptics.tap()
+                configuration.trigger()
+            }
     }
 }
