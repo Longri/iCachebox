@@ -1086,10 +1086,28 @@ Am 10.12.2026 kam das iPad mini dazu (der Entwicklermodus musste dort erst einge
 im Profil des Teams stand es schon): Einschalten des Abgleichs, und alle vier Records waren da –
 dieselben vier Caches als gefunden, `pending` leer, vier Zeilen in `cloud_records`, und die Stempel
 tragen weiterhin die Geräte-ID des iPhones, von dem die Aussagen stammen. **Zwei echte Geräte halten
-damit denselben Bestand.** Nicht geprüft bleibt der Fall, für den die Stempel je Feld gebaut sind:
-beide Geräte ändern denselben Cache in verschiedenen Feldern. Dafür müsste auf beiden dieselbe Liste
-liegen; in den Tests ist er abgedeckt (`twoDevicesMeetThroughRecords` schickt echte `CKRecord`s
-zwischen zwei Datenbanken hin und her). Im Simulator geht davon gar nichts: dort wird
+damit denselben Bestand.** Am selben Abend dann der Fall, für den die
+Stempel je Feld überhaupt gebaut sind: dieselbe Liste auf beiden Geräten, am Cache GC8BYR6 eine Notiz
+vom iPhone und der Favorit vom iPad. Danach steht auf **beiden** Geräten dasselbe – Notiz „Test" mit
+dem Stempel `…-8953e3d56acd` (iPhone), Favorit mit `…-1cc9ff5e020e` (iPad). Zwei Urheber, ein Record,
+nichts überschrieben. Dazu lief beim Import auf beiden Geräten der Konfliktpfad zum ersten Mal in echt
+(vier `serverRecordChanged` hintereinander, zusammengeführt und neu gesendet) – und er beruhigt sich,
+kein Ping-Pong zwischen den Geräten.
+
+**Dabei gefunden: die App hat sich nie für stille Mitteilungen angemeldet.** `CKSyncEngine` legt ihre
+Subscription selbst an, aber ohne `registerForRemoteNotifications` und `remote-notification` in den
+Hintergrundmodi kommt kein Weckruf an; ein Gerät holte also nur, wenn es selbst etwas tat. Mit einem
+Gerät allein sieht das genau wie ein funktionierender Abgleich aus – erst zwei nebeneinander zeigten
+es: Das iPhone schrieb Notiz und Favorit, beides lag auf dem Server, das iPad fragte nie. Beides ist
+nachgerüstet, Erfolg und Misserfolg der Anmeldung stehen im Log („für stille Mitteilungen angemeldet
+(32 Byte Token)"). Danach kam die Änderung des iPads beim iPhone an, ohne dass dort jemand etwas
+angestoßen hätte.
+
+**Nicht geklärt ist dagegen**, warum „Jetzt abgleichen" die Daten vorher nicht fand: `fetchChanges()`
+lief sauber durch und kam leer zurück, obwohl auf dem Server Neueres lag; erst „Von vorn abgleichen"
+holte es. Verdacht: Ohne Push-Registrierung kam auch die Subscription der Engine nicht zustande, und
+der Change-Token blieb stehen. Nachgewiesen ist das nicht – seit der Nachrüstung ist der Fall nicht
+wieder aufgetreten. Im Simulator geht davon gar nichts: dort wird
 ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist aus, die App trägt also keine Entitlements (nachgesehen:
 der Gerätebuild hat sie, der Simulator-Build nicht), und ein iCloud-Konto ist dort ohnehin nicht
 angemeldet. Ebenfalls offen: die stillen Push-Nachrichten, das erste Hochladen eines großen Datenbestands,
