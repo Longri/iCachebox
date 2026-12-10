@@ -1082,9 +1082,14 @@ Records zurück, und die vom Gerät geholte `UserData.db3` zeigt sie auch wirkli
 Caches als gefunden, `pending` leer (Empfangenes geht nicht zurück), vier Zeilen in `cloud_records`
 (die Systemfelder des Servers sind gemerkt), und die Stempel tragen die Geräte-ID der **alten**
 Installation: ein Wert behält seinen Erzeuger, auch wenn das Gerät sich neu kennenlernt.
-**Nicht geprüft bleibt der Fall, für den die Stempel da sind:** zwei Geräte an demselben Cache, in
-echt. Dafür fehlt das zweite Gerät (das iPad mini hat keinen Entwicklermodus); in den Tests ist er
-abgedeckt. Im Simulator geht davon gar nichts: dort wird
+Am 10.12.2026 kam das iPad mini dazu (der Entwicklermodus musste dort erst eingeschaltet werden;
+im Profil des Teams stand es schon): Einschalten des Abgleichs, und alle vier Records waren da –
+dieselben vier Caches als gefunden, `pending` leer, vier Zeilen in `cloud_records`, und die Stempel
+tragen weiterhin die Geräte-ID des iPhones, von dem die Aussagen stammen. **Zwei echte Geräte halten
+damit denselben Bestand.** Nicht geprüft bleibt der Fall, für den die Stempel je Feld gebaut sind:
+beide Geräte ändern denselben Cache in verschiedenen Feldern. Dafür müsste auf beiden dieselbe Liste
+liegen; in den Tests ist er abgedeckt (`twoDevicesMeetThroughRecords` schickt echte `CKRecord`s
+zwischen zwei Datenbanken hin und her). Im Simulator geht davon gar nichts: dort wird
 ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist aus, die App trägt also keine Entitlements (nachgesehen:
 der Gerätebuild hat sie, der Simulator-Build nicht), und ein iCloud-Konto ist dort ohnehin nicht
 angemeldet. Ebenfalls offen: die stillen Push-Nachrichten, das erste Hochladen eines großen Datenbestands,
