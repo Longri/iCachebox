@@ -96,7 +96,16 @@ final class CloudSync {
     // MARK: - Running
 
     private func start() {
-        guard let userData, engine == nil else { return }
+        // Both reasons to stand down are silent, and both look from outside like a button that did
+        // nothing: say which one it is.
+        guard let userData else {
+            Self.log("Start ohne Nutzerdatenbank - es gibt nichts abzugleichen")
+            return
+        }
+        guard engine == nil else {
+            Self.log("Start übersprungen, die Engine läuft schon")
+            return
+        }
         status = .starting
         Task {
             let available = await accountIsAvailable(container)
@@ -142,9 +151,14 @@ final class CloudSync {
     /// Forgets the server side and starts over - after signing out of iCloud, or when the user asks for
     /// it. The user's own data is never touched here.
     func reset() {
+        Self.log("von vorn: Serverstand wird vergessen")
         engine = nil
         defaults.removeObject(forKey: Self.zoneKey)
-        try? userData?.forgetCloudState()
+        do {
+            try userData?.forgetCloudState()
+        } catch {
+            Self.log("Serverstand liess sich nicht vergessen: \(error)")
+        }
         if isEnabled { start() } else { status = .off }
     }
 
