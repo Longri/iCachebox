@@ -10,6 +10,9 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Lets the status row flash green when a sync run finishes.
     @State private var statusFlashes = false
+    /// Through AppStorage, not a binding onto UserDefaults: a plain binding writes the value but
+    /// tells SwiftUI nothing, so the row is never rebuilt and keeps showing the old choice.
+    @AppStorage(CacheboxHaptics.key) private var hapticStrength: HapticStrength = .medium
 
     var body: some View {
         @Bindable var app = state
@@ -19,8 +22,7 @@ struct SettingsView: View {
         @Bindable var cloud = state.cloud
         List {
             CacheboxListText("Rückmeldung", isHeader: true)
-            Picker(selection: Binding(get: { CacheboxHaptics.strength },
-                                      set: { CacheboxHaptics.strength = $0; CacheboxHaptics.tap() })) {
+            Picker(selection: $hapticStrength) {
                 ForEach(HapticStrength.allCases) { strength in
                     Text(strength.title).tag(strength)
                 }
@@ -29,6 +31,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.menu)
             .cacheboxListRow(index: 0)
+            .onChange(of: hapticStrength) { _, _ in CacheboxHaptics.tap() }
             CacheboxListText("Wie stark ein Knopf unter dem Finger antwortet. Die Wahl ist gleich zu "
                              + "spüren. Auf dem iPad bleibt es still – dort fehlt die Technik dafür.")
             CacheboxDivider().cacheboxListDivider()
