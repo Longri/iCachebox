@@ -18,6 +18,21 @@ struct SettingsView: View {
         @Bindable var web = state.web
         @Bindable var cloud = state.cloud
         List {
+            CacheboxListText("Rückmeldung", isHeader: true)
+            Picker(selection: Binding(get: { CacheboxHaptics.strength },
+                                      set: { CacheboxHaptics.strength = $0; CacheboxHaptics.tap() })) {
+                ForEach(HapticStrength.allCases) { strength in
+                    Text(strength.title).tag(strength)
+                }
+            } label: {
+                Label("Haptik der Knöpfe", systemImage: "hand.tap")
+            }
+            .pickerStyle(.menu)
+            .cacheboxListRow(index: 0)
+            CacheboxListText("Wie stark ein Knopf unter dem Finger antwortet. Die Wahl ist gleich zu "
+                             + "spüren. Auf dem iPad bleibt es still – dort fehlt die Technik dafür.")
+            CacheboxDivider().cacheboxListDivider()
+
             CacheboxListText("Funktionsumfang", isHeader: true)
             Picker(selection: $app.featureLevel) {
                 ForEach(FeatureLevel.allCases) { level in

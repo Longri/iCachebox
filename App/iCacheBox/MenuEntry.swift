@@ -317,12 +317,27 @@ private struct NoScrollEdgeEffect: ViewModifier {
 /// A menu row on its Cachebox box: yellow while pressed, the content faded when disabled.
 private struct CacheboxRowStyle: ButtonStyle {
     let index: Int
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(isEnabled ? 1 : 0.4)
-            .background { CacheboxRowBox(index: index, isSelected: configuration.isPressed) }
+        Row(configuration: configuration, index: index)
+    }
+
+    /// A view of its own, so that `onChange` has something to compare against: `makeBody` is called
+    /// afresh around every press, and a handler written there is a new one each time. Without this
+    /// the menu entries stayed silent while the main buttons already answered.
+    private struct Row: View {
+        let configuration: Configuration
+        let index: Int
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .opacity(isEnabled ? 1 : 0.4)
+                .background { CacheboxRowBox(index: index, isSelected: configuration.isPressed) }
+                .onChange(of: configuration.isPressed) { _, pressed in
+                    if pressed, isEnabled { CacheboxHaptics.tap() }
+                }
+        }
     }
 }
 

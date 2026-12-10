@@ -73,6 +73,9 @@ extension View {
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
             )
+            // Also here, not only on the page: a style set on the List did not reach the buttons
+            // inside its rows, so "sync now" and its like stayed silent.
+            .buttonStyle(CacheboxTapStyle())
     }
 
     /// A `CacheboxDivider` as a row of a plain `List`; needs a low `defaultMinListRowHeight` to stay thin.
@@ -131,14 +134,54 @@ extension View {
     }
 }
 
+/// How hard a button answers. Not in Cachebox, which has no haptics at all - asked for because a
+/// single strength suits neither a quiet room nor a coat pocket on a bike.
+enum HapticStrength: String, CaseIterable, Identifiable {
+    case off, light, medium, heavy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off: "Aus"
+        case .light: "Niedrig"
+        case .medium: "Mittel"
+        case .heavy: "Stark"
+        }
+    }
+
+    var style: UIImpactFeedbackGenerator.FeedbackStyle? {
+        switch self {
+        case .off: nil
+        case .light: .light
+        case .medium: .medium
+        case .heavy: .heavy
+        }
+    }
+}
+
 /// The short tap under a finger. Driven through UIKit rather than SwiftUI's `sensoryFeedback`,
 /// which never fired here: inside a ButtonStyle it is rebuilt around every press and so never sees
-/// the change it watches. The generator is kept alive, which also keeps the delay short.
+/// the change it watches. Generators are kept per strength, which also keeps the delay short.
 @MainActor
 enum CacheboxHaptics {
-    private static let generator = UIImpactFeedbackGenerator(style: .medium)
+    static let key = "haptics.strength"
+
+    static var strength: HapticStrength {
+        get { HapticStrength(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .medium }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
+    }
+
+    private static var generators: [String: UIImpactFeedbackGenerator] = [:]
 
     static func tap() {
+        guard let style = strength.style else { return }
+        let key = "\(style.rawValue)"
+        let generator = generators[key] ?? {
+            let fresh = UIImpactFeedbackGenerator(style: style)
+            generators[key] = fresh
+            return fresh
+        }()
         generator.impactOccurred()
     }
 }
