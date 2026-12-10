@@ -155,9 +155,13 @@ final class CloudSync {
         }
         Task {
             status = .syncing
+            Self.log("von Hand angestoßen")
             do {
                 try await engine.fetchChanges()
                 try await engine.sendChanges()
+                // Said even when nothing came: without it a run that found nothing looks exactly
+                // like a button that did nothing at all.
+                Self.log("von Hand fertig")
                 lastSync = Date()
                 status = .idle
             } catch {

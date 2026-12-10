@@ -23,6 +23,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>remote-notification</string>
 	</array>
 	<!-- Redirect of the Geocaching.com sign-in (OAuth 2.0 with PKCE): geocaching.com sends the browser back
 	     to icachebox://oauth, which ASWebAuthenticationSession catches. The URI has to be registered with
