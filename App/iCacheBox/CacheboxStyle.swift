@@ -137,7 +137,7 @@ struct CacheboxTapStyle: ButtonStyle {
         configuration.label
             .opacity(configuration.isPressed ? 0.55 : 1)
             // only on the way down: a tap on release as well would feel like two presses
-            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in
+            .sensoryFeedback(.impact(weight: .medium), trigger: configuration.isPressed) { _, pressed in
                 pressed
             }
     }
