@@ -1149,6 +1149,34 @@ Zeilenpufferung (`setvbuf(stdout, nil, _IOLBF, 0)`): an einer Konsole ist stdout
 puffert dann in Blöcken von Kilobytes, und kurze Diagnosezeilen bleiben minutenlang darin stehen – beim
 ersten Versuch kam deshalb keine einzige an und beim Beenden der App waren sie ganz weg.
 
+Rückmeldung auf den Finger (seit 10.12.2026, nicht in Cachebox): Die Stand-Zeile unter „Abgleich über
+iCloud" blitzt grün auf, sobald ein Lauf etwas abgeschlossen hat, und Knöpfe auf allen Cachebox-Seiten
+geben einen Stoß und dimmen, solange der Finger liegt. Das Blitzen hängt an einem Zähler in `CloudSync`
+(`pulse`, erhöht bei „von Hand fertig", nach `start()` und nach jedem empfangenen Satz), nicht an
+`lastSync` – „Von vorn abgleichen" setzt keine neue Abgleichzeit und wäre sonst stumm geblieben.
+Schnell herein (0,1 s), langsam heraus (0,65 s): ein symmetrisches Blinken wirkt hektisch.
+**Dabei gefunden: die Haptik hat nie funktioniert, in keiner Taste.** Erst hieß es „zu schwach", und die
+Stärke wurde erhöht – falsch geraten, es kam gar nichts an. Gemessen statt vermutet: Die App schrieb
+mit, ob der Knopf-Stil gebaut wird und wie oft ein Stoß ausgelöst wurde; heraus kam „Stil gebaut: ja,
+Stöße: 0" bei zehn Drücken. `makeBody` eines `ButtonStyle` ist kein View-Body – SwiftUI ruft es um jeden
+Druck neu auf, ein dort geschriebenes `onChange` ist jedes Mal ein neuer Handler ohne Vorzustand und
+schweigt für immer. Genau daran scheiterte zuerst `sensoryFeedback`; die Ursache war richtig vermutet
+und dann mit `onChange` wortwörtlich wiederholt. Der Inhalt sitzt jetzt in einer eigenen View
+(`CacheboxTapStyle.Pressable`), die ihre Identität über die Neuaufbauten behält. Zweiter, unabhängiger
+Fehler: Die fünf Hauptknöpfe lösten Haptik nur im Langdruck-Zweig aus, ein normaler Tipp hat seit jeher
+nicht geantwortet. Ausgelöst wird über `UIImpactFeedbackGenerator` (`CacheboxHaptics`), nicht über
+SwiftUI. Der Stil hängt an `cacheboxPage()`, gilt also für die grünen Seiten, nicht für jeden Knopf der
+App – global gesetzt hätte er jedem Standardknopf sein Aussehen genommen.
+Methodisch gelernt: Die Konsole über `devicectl --console` ist als Zeuge untauglich, die Verbindung
+bricht nach Minuten ab („The connection was invalidated"), und alles danach ist verloren – ein erster
+Mitschnitt mit null Haptik-Zeilen führte deshalb zu dem falschen Schluss, der Code laufe nicht. Eine
+Diagnose mit eigenem Schalter kann außerdem selbst der Grund für ihr Schweigen sein. Belastbar war erst
+eine Zähldatei im Dokumentordner, die `devicectl device copy from` jederzeit holt.
+Geprüft auf dem iPhone 15 Plus: zehn Drücke, zehn ausgelöste Stöße, vom Nutzer als spürbar bestätigt;
+vorher null bei zehn Drücken. Nicht geprüft: das grüne Aufblitzen am Gerät (nur im Code belegt), iPad
+(hat keine Taptic Engine, dort wirken nur Dimmen und Blitzen), Verhalten bei abgeschalteter
+Systemhaptik oder im Energiesparmodus, VoiceOver.
+
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
 Nachtmodus, Kachel-Cache auf Platte, Pixel-Vergleich gegen Java-AWT-Rendering, SVG `<use>`/Gradienten/`<pattern>` (betrifft z. B.
