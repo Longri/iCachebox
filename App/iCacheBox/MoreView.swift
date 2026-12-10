@@ -13,7 +13,7 @@ struct MoreView: View {
         NavigationStack {
             List {
                 NavigationLink {
-                    AccountView()
+                    AccountView().cacheboxArrival()
                 } label: {
                     LabeledContent {
                         Text(accountStatus)
@@ -24,26 +24,26 @@ struct MoreView: View {
                 .cacheboxListRow(index: 0)
                 CacheboxDivider().cacheboxListDivider()
                 NavigationLink {
-                    ImportView()
+                    ImportView().cacheboxArrival()
                 } label: {
                     Label("GPX importieren", systemImage: "square.and.arrow.down")
                 }
                 .cacheboxListRow(index: 1)
                 NavigationLink {
-                    PocketQueryView()
+                    PocketQueryView().cacheboxArrival()
                 } label: {
                     Label("Pocket Queries", systemImage: "tray.and.arrow.down")
                 }
                 .cacheboxListRow(index: 2)
                 NavigationLink {
-                    MapDownloadView()
+                    MapDownloadView().cacheboxArrival()
                 } label: {
                     Label("Karten und Themes", systemImage: "map")
                 }
                 .cacheboxListRow(index: 3)
                 row("Schnellzugriffe", "rectangle.grid.1x2", index: 4)
                 NavigationLink {
-                    SettingsView()
+                    SettingsView().cacheboxArrival()
                 } label: {
                     Label("Einstellungen", systemImage: "gearshape")
                 }
@@ -57,7 +57,7 @@ struct MoreView: View {
                 }
                 .cacheboxListRow(index: 7)
                 NavigationLink {
-                    AboutView()
+                    AboutView().cacheboxArrival()
                 } label: {
                     LabeledContent {
                         Text(AppVersion.version)
@@ -91,6 +91,7 @@ struct MoreView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.cacheboxBackground)
                 .navigationTitle(title)
+                .cacheboxArrival()
         } label: {
             Label(title, systemImage: symbol)
         }

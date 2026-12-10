@@ -127,6 +127,15 @@ extension View {
             .buttonStyle(CacheboxTapStyle())
     }
 
+        /// Answers the tap that brought this page up. A `NavigationLink` is not a button, so no button
+    /// style reaches it - which is why the whole of "Mehr" stayed silent while its one real button
+    /// did not. A gesture laid over the link is no way out: tried, and the rows stopped opening at
+    /// all, because the gesture swallowed the navigation. So the tap rides on the arrival of the
+    /// page instead, a few milliseconds later than the finger - near enough to read as an answer.
+    func cacheboxArrival() -> some View {
+        onAppear { CacheboxHaptics.tap() }
+    }
+
     /// Clear row background without a separator, for content that is not a box (progress, empty state).
     func cacheboxPlainRow() -> some View {
         listRowSeparator(.hidden)
