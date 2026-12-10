@@ -1103,6 +1103,16 @@ nachgerüstet, Erfolg und Misserfolg der Anmeldung stehen im Log („für stille
 (32 Byte Token)"). Danach kam die Änderung des iPads beim iPhone an, ohne dass dort jemand etwas
 angestoßen hätte.
 
+**Dabei ebenfalls gefunden – vom Nutzer, nicht durch Nachsehen in der Datenbank:** Was ankam, wurde
+geschrieben und blieb unsichtbar. `receive()` setzte nur `lastSync`; Liste, Leiste und Detailansicht
+behalten aber, was sie beim Aufbau gelesen haben. Fund, Favorit und Notiz stehen alle in den Zeilen
+der Liste, der Abgleich lieferte also vollständig und zeigte am letzten Zentimeter nichts. `CloudSync`
+ruft jetzt nach jedem geschriebenen Satz `onRemoteChange` auf, und `AppState` tut daraufhin dieselben
+drei Dinge wie jeder andere Schreibweg: `loadCaches()`, `refreshSelection()`, `waypointRevision += 1`.
+Danach erscheint eine Änderung des einen Geräts auf dem anderen, ohne dass dort jemand etwas antippt
+(am 10.12.2026 so beobachtet); auch eine **zurückgenommene** Favoritenmarkierung reist richtig, beide
+Datenbanken standen hinterher zeichengleich.
+
 **Nicht geklärt ist dagegen**, warum „Jetzt abgleichen" die Daten vorher nicht fand: `fetchChanges()`
 lief sauber durch und kam leer zurück, obwohl auf dem Server Neueres lag; erst „Von vorn abgleichen"
 holte es. Verdacht: Ohne Push-Registrierung kam auch die Subscription der Engine nicht zustande, und
