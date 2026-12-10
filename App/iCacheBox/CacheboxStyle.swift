@@ -16,6 +16,9 @@ extension Color {
     static let cacheboxRowFirst = Color.white
     static let cacheboxRowSecond = Color(white: 241 / 255)
     static let cacheboxRowSelected = Color(red: 1, green: 217 / 255, blue: 80 / 255)
+    /// Briefly fills a row to say that something just happened there - the skin's green, lightened
+    /// so that black text stays readable on it.
+    static let cacheboxRowFlash = Color(red: 0.561, green: 0.839, blue: 0.459)
 }
 
 /// Background of a list or menu row (Cachebox `ListViewItemBackground`): a rounded box with a dark rim, white and
@@ -24,6 +27,8 @@ struct CacheboxRowBox: View {
     /// Position in the list; Cachebox draws odd rows white and even rows grey.
     var index: Int
     var isSelected = false
+    /// Set briefly to flash the row green; not in Cachebox.
+    var flashes = false
 
     static let cornerRadius: CGFloat = 7
 
@@ -31,9 +36,12 @@ struct CacheboxRowBox: View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         shape.fill(fill)
             .overlay { shape.strokeBorder(Color.black.opacity(0.85), lineWidth: 1) }
+            // in fast, out slowly: the eye should catch the start and not be hurried at the end
+            .animation(flashes ? .easeIn(duration: 0.1) : .easeOut(duration: 0.65), value: flashes)
     }
 
     private var fill: Color {
+        if flashes { return .cacheboxRowFlash }
         if isSelected { return .cacheboxRowSelected }
         return index % 2 == 1 ? .cacheboxRowFirst : .cacheboxRowSecond
     }
@@ -55,12 +63,12 @@ struct CacheboxDivider: View {
 extension View {
     /// A row of a plain `List` on its Cachebox box, with a little green between the boxes; at least 44 pt high, also
     /// in a list with a lower `defaultMinListRowHeight` (for `cacheboxListDivider`).
-    func cacheboxListRow(index: Int, isSelected: Bool = false) -> some View {
+    func cacheboxListRow(index: Int, isSelected: Bool = false, flashes: Bool = false) -> some View {
         frame(minHeight: 32)
             .listRowInsets(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 12))
             .listRowSeparator(.hidden)
             .listRowBackground(
-                CacheboxRowBox(index: index, isSelected: isSelected)
+                CacheboxRowBox(index: index, isSelected: isSelected, flashes: flashes)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
             )
@@ -110,11 +118,27 @@ extension View {
             .scrollContentBackground(.hidden)
             .background(background())
             .environment(\.colorScheme, .light)
+            // Every button on a Cachebox page answers the finger: a short tap and a dim while held.
+            // Set here rather than on each button, and a button that brings its own style keeps it.
+            .buttonStyle(CacheboxTapStyle())
     }
 
     /// Clear row background without a separator, for content that is not a box (progress, empty state).
     func cacheboxPlainRow() -> some View {
         listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+
+/// Gives a button a short tap under the finger and dims it while held. The label is passed through
+/// untouched, so a row keeps the look it has in the list.
+struct CacheboxTapStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.55 : 1)
+            // only on the way down: a tap on release as well would feel like two presses
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in
+                pressed
+            }
     }
 }

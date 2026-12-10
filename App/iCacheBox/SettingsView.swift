@@ -8,6 +8,8 @@ import UIKit
 struct SettingsView: View {
     @Environment(AppState.self) private var state
     @Environment(\.scenePhase) private var scenePhase
+    /// Lets the status row flash green when a sync run finishes.
+    @State private var statusFlashes = false
 
     var body: some View {
         @Bindable var app = state
@@ -171,7 +173,14 @@ struct SettingsView: View {
                 Spacer()
                 Text(cloud.status.text).foregroundStyle(.secondary)
             }
-            .cacheboxListRow(index: 1)
+            .cacheboxListRow(index: 1, flashes: statusFlashes)
+            .onChange(of: cloud.pulse) { _, _ in
+                statusFlashes = true
+                Task {
+                    try? await Task.sleep(for: .milliseconds(160))
+                    statusFlashes = false
+                }
+            }
             if cloud.pendingCount > 0 {
                 CacheboxListText("\(cloud.pendingCount) Änderung\(cloud.pendingCount == 1 ? "" : "en") "
                                  + "noch nicht übertragen.")

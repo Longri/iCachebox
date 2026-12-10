@@ -46,6 +46,10 @@ final class CloudSync {
     private(set) var status: Status = .off
     private(set) var lastSync: Date?
     private(set) var pendingCount = 0
+    /// Counts up whenever a run finishes something - by hand, from a push, or after starting over.
+    /// The settings page flashes the status row on it, so that a button press is answered even when
+    /// the status text itself ends up saying the same as before.
+    private(set) var pulse = 0
 
     var isEnabled: Bool {
         didSet {
@@ -139,6 +143,7 @@ final class CloudSync {
             queueEverythingPending()
             Self.log("bereit, \(pendingCount) offen")
             status = .idle
+            pulse += 1
         }
     }
 
@@ -178,6 +183,7 @@ final class CloudSync {
                 Self.log("von Hand fertig")
                 lastSync = Date()
                 status = .idle
+                pulse += 1
             } catch {
                 Self.log("Abgleich fehlgeschlagen: \(error)")
                 status = .failed(Self.message(for: error))
@@ -258,6 +264,7 @@ final class CloudSync {
                 }
             }
             onRemoteChange?()
+            pulse += 1
         } catch {
             Self.log("empfangenes konnte nicht geschrieben werden: \(error)")
         }
