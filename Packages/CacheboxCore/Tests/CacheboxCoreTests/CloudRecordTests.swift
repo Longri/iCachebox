@@ -181,6 +181,45 @@ struct CloudDatabaseTests {
         }
     }
 
+    /// What the phone ran into on the first real download: a batch arrives, the caller puts one
+    /// transaction around the lot so a failure in the middle leaves nothing half-written - and every
+    /// apply brings its own. SQLite has no nested transactions, so the second BEGIN threw "cannot
+    /// start a transaction within a transaction" and the whole batch was dropped, with the engine's
+    /// change token moved on regardless: those records would never have come again.
+    @Test func aWholeBatchIsWrittenInsideOneTransaction() throws {
+        let phone = try Self.fresh(device: "phone1")
+        try phone.setNote("Dose hinter der Bank", code: "GC1")
+        try phone.setFound(true, code: "GC2")
+        try phone.setFavorite(true, code: "GC3")
+        let records = try ["GC1", "GC2", "GC3"].map {
+            try #require(try phone.upload(forRecordName: $0)).makeRecord()
+        }
+        let changes = try records.map { try #require(CloudChange($0)) }
+
+        let fresh = try Self.fresh(device: "pad001", at: 1_765_000_100)
+        try fresh.transaction {
+            for change in changes { try fresh.apply(change) }
+        }
+
+        #expect(try fresh.userData(code: "GC1")?.note?.value == "Dose hinter der Bank")
+        #expect(try fresh.userData(code: "GC2")?.isFound?.value == true)
+        #expect(try fresh.userData(code: "GC3")?.isFavorite?.value == true)
+    }
+
+    /// A failure inside the batch must take only its own part back, not the records written before it.
+    @Test func anInnerFailureLeavesTheRestOfTheBatchStanding() throws {
+        let db = try Self.fresh()
+        try db.transaction {
+            try db.setNote("bleibt", code: "GC1")
+            try? db.transaction {
+                try db.setNote("geht weg", code: "GC2")
+                throw SQLiteError(code: 1, message: "absichtlich")
+            }
+        }
+        #expect(try db.userData(code: "GC1")?.note?.value == "bleibt")
+        #expect(try db.userData(code: "GC2")?.note == nil)
+    }
+
     /// What came in from elsewhere must not be sent straight back, and the system fields the server
     /// gave us have to be kept for the next save.
     @Test func whatCameInIsNotSentBackButItsFieldsAreKept() throws {

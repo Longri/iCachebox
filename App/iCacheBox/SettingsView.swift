@@ -184,6 +184,15 @@ struct SettingsView: View {
                 Label("Jetzt abgleichen", systemImage: "arrow.triangle.2.circlepath")
             }
             .cacheboxListRow(index: 2)
+            Button {
+                cloud.reset()
+            } label: {
+                Label("Von vorn abgleichen", systemImage: "arrow.counterclockwise.icloud")
+            }
+            .cacheboxListRow(index: 3)
+            CacheboxListText("„Von vorn abgleichen\u{201C} vergisst nur, was dieses Gerät über den Server "
+                             + "weiß, und holt alles neu. Deine Notizen, Funde und Wegpunkte bleiben, "
+                             + "hier wie in iCloud.")
         }
     }
 

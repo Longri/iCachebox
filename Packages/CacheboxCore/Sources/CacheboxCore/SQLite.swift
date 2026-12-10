@@ -42,15 +42,29 @@ final class SQLiteConnection {
         return Statement(statement, connection: self)
     }
 
-    /// Runs `body` in a transaction; rolls back if it throws.
+    /// How deep the nesting goes. SQLite has no nested transactions: a second BEGIN on the same
+    /// connection fails with "cannot start a transaction within a transaction". It does have
+    /// savepoints, so an inner call takes one and the outermost one commits for all of them.
+    private var depth = 0
+
+    /// Runs `body` in a transaction; rolls back if it throws. Calls may nest: only the outermost
+    /// one commits, and an inner failure rolls back just its own part.
     func transaction<T>(_ body: () throws -> T) throws -> T {
-        try execute("BEGIN IMMEDIATE")
+        let level = depth
+        try execute(level == 0 ? "BEGIN IMMEDIATE" : "SAVEPOINT nested\(level)")
+        depth = level + 1
+        defer { depth = level }
         do {
             let value = try body()
-            try execute("COMMIT")
+            try execute(level == 0 ? "COMMIT" : "RELEASE nested\(level)")
             return value
         } catch {
-            try? execute("ROLLBACK")
+            if level == 0 {
+                try? execute("ROLLBACK")
+            } else {
+                try? execute("ROLLBACK TO nested\(level)")
+                try? execute("RELEASE nested\(level)")
+            }
             throw error
         }
     }
