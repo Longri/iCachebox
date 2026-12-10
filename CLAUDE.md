@@ -1071,10 +1071,13 @@ Abschnitt da, Schalter an, „Stand: Nicht bei iCloud angemeldet", „4 Änderun
 (genau die vier `pending`-Zeilen der Migration), „Jetzt abgleichen" ohne Absturz. Auf dem iPhone 15 Plus
 des Nutzers läuft bis hierher alles: Einschalten meldet „Container iCloud.de.longri.icachebox, Konto da",
 „Zone UserData wird angelegt", „kein Stand vom Server, alles wird einmal hochgeladen", „bereit, 0 offen" –
-das Entitlement greift also auf echter Hardware und der Erstlauf-Pfad stimmt. **Nicht geprüft ist alles
-danach:** ob die Zone auf dem Server wirklich entsteht (das sagt erst `sentDatabaseChanges`, seit dem
-9.12.2026 ebenfalls im Log), ob Records hoch- und wieder herunterkommen, und vor allem der Fall, für den
-die Stempel da sind – zwei Geräte an demselben Cache. Im Simulator geht davon gar nichts: dort wird
+das Entitlement greift also auf echter Hardware und der Erstlauf-Pfad stimmt. Am 10.12.2026 ist dort
+auch das Hochladen gelaufen: eine importierte Liste mit vier Caches, an denen etwas vom Nutzer stand,
+ging nach der Migration als vier Records hinaus – „geht hoch: GC7KKKH, GCB7A67, GC8BYR6, GCAP62Y",
+danach „gesendet:" mit denselben vier, also vom Server angenommen (Records in einer Zone, die es nicht
+gibt, würde CloudKit ablehnen – die Zone steht damit mit). **Nicht geprüft ist, was danach kommt:** ob
+Records wieder herunterkommen, und vor allem der Fall, für den die Stempel da sind – zwei Geräte an
+demselben Cache. Dafür fehlt bis jetzt das zweite Gerät. Im Simulator geht davon gar nichts: dort wird
 ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist aus, die App trägt also keine Entitlements (nachgesehen:
 der Gerätebuild hat sie, der Simulator-Build nicht), und ein iCloud-Konto ist dort ohnehin nicht
 angemeldet. Ebenfalls offen: die stillen Push-Nachrichten, das erste Hochladen eines großen Datenbestands,
