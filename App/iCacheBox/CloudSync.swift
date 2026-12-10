@@ -242,6 +242,12 @@ final class CloudSync {
         return result
     }
 
+    /// Called after records from another device have been written. The database is only half the
+    /// job: without this the list, the slider and the detail view keep showing what they read when
+    /// they were built, and the user sees nothing arrive - which is exactly how it looked on the
+    /// phone after the iPad set a favourite.
+    var onRemoteChange: (() -> Void)?
+
     fileprivate func receive(_ changes: [CloudChange]) {
         guard let userData, !changes.isEmpty else { return }
         Self.log("empfangen: \(changes.map(\.recordName).joined(separator: ", "))")
@@ -251,6 +257,7 @@ final class CloudSync {
                     try userData.apply(change)
                 }
             }
+            onRemoteChange?()
         } catch {
             Self.log("empfangenes konnte nicht geschrieben werden: \(error)")
         }

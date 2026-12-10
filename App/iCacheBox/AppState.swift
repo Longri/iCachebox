@@ -135,6 +135,16 @@ final class AppState {
         // after the lists are open, so that the migration out of them has run: otherwise the first
         // upload would carry only half of what the user has
         cloud.use(lists.userData)
+        // What another device wrote has to reach the screen, not just the database: the rows show
+        // found, favourite and the note, and the detail view its waypoints.
+        cloud.onRemoteChange = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                await self.lists.loadCaches()
+                self.refreshSelection()
+                self.waypointRevision += 1
+            }
+        }
     }
 
     /// Where compass, map arrows, distances and the approach notification point: the chosen waypoint of the
