@@ -1075,15 +1075,34 @@ das Entitlement greift also auf echter Hardware und der Erstlauf-Pfad stimmt. Am
 auch das Hochladen gelaufen: eine importierte Liste mit vier Caches, an denen etwas vom Nutzer stand,
 ging nach der Migration als vier Records hinaus – „geht hoch: GC7KKKH, GCB7A67, GC8BYR6, GCAP62Y",
 danach „gesendet:" mit denselben vier, also vom Server angenommen (Records in einer Zone, die es nicht
-gibt, würde CloudKit ablehnen – die Zone steht damit mit). **Nicht geprüft ist, was danach kommt:** ob
-Records wieder herunterkommen, und vor allem der Fall, für den die Stempel da sind – zwei Geräte an
-demselben Cache. Dafür fehlt bis jetzt das zweite Gerät. Im Simulator geht davon gar nichts: dort wird
+gibt, würde CloudKit ablehnen – die Zone steht damit mit). Am selben Tag auch die Gegenrichtung, und
+zwar ohne zweites Gerät: die App wurde vom iPhone gelöscht und neu installiert, womit die
+Nutzerdatenbank leer war („Abgleich aus, Datenbank da, 0 offen"). Nach dem Einschalten kamen alle vier
+Records zurück, und die vom Gerät geholte `UserData.db3` zeigt sie auch wirklich geschrieben – vier
+Caches als gefunden, `pending` leer (Empfangenes geht nicht zurück), vier Zeilen in `cloud_records`
+(die Systemfelder des Servers sind gemerkt), und die Stempel tragen die Geräte-ID der **alten**
+Installation: ein Wert behält seinen Erzeuger, auch wenn das Gerät sich neu kennenlernt.
+**Nicht geprüft bleibt der Fall, für den die Stempel da sind:** zwei Geräte an demselben Cache, in
+echt. Dafür fehlt das zweite Gerät (das iPad mini hat keinen Entwicklermodus); in den Tests ist er
+abgedeckt. Im Simulator geht davon gar nichts: dort wird
 ad-hoc signiert und `CODE_SIGNING_ALLOWED` ist aus, die App trägt also keine Entitlements (nachgesehen:
 der Gerätebuild hat sie, der Simulator-Build nicht), und ein iCloud-Konto ist dort ohnehin nicht
 angemeldet. Ebenfalls offen: die stillen Push-Nachrichten, das erste Hochladen eines großen Datenbestands,
 Verhalten bei vollem iCloud-Speicher, iPad, VoiceOver. Für die erste echte Runde gut zu wissen:
 `CKSyncEngine` legt die Record-Typen im Development-Umfeld beim ersten Speichern selbst an; in Production
 müssen sie später über die CloudKit-Konsole freigegeben werden.
+
+Dabei gefunden und behoben (10.12.2026): Der erste echte Download kam an und wurde dann **still
+weggeworfen** – „cannot start a transaction within a transaction". `CloudSync.receive` legt eine
+Transaktion um die ganze Ladung, damit ein Fehler in der Mitte nichts halb Geschriebenes hinterlässt,
+und jedes `apply` bringt seine eigene mit; SQLite kennt keine verschachtelten Transaktionen. Der
+Change-Token der Engine war da schon weiter, diese vier Records wären also nie wiedergekommen – ohne
+Absturz und ohne ein Wort in der Oberfläche. `SQLiteConnection.transaction` nimmt jetzt einen
+`SAVEPOINT`, wenn schon eine Transaktion läuft; die äußerste schließt für alle ab, ein Fehler innen
+nimmt nur seinen eigenen Teil zurück. Zwei Tests dagegen (beide scheitern am alten Code, mit genau der
+Meldung vom Gerät). Dazu hat `reset()` endlich einen Knopf bekommen – Mehr › Einstellungen › Abgleich
+über iCloud › „Von vorn abgleichen" –, der nur das Wissen über den Server wegwirft und alles neu holt;
+die Methode gab es seit dem 9.12.2026, erreichbar war sie nicht. So kam die verlorene Ladung zurück.
 
 Was die App in die Konsole sagt (seit 9.12.2026): `CloudSync.log` schreibt jede Station des Abgleichs mit
 `print` – beim Start eine Zeile, ob der Abgleich an oder aus ist (sie allein unterscheidet „der Nutzer hat
