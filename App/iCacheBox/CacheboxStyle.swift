@@ -186,27 +186,30 @@ enum CacheboxHaptics {
     }
 }
 
+/// Wraps the content of a button style so that the tap is actually felt. A view of its own, and that
+/// is the whole point: `makeBody` is called afresh around every press, so a handler written there is
+/// a new one each time and never sees a change. Measured on the phone: the style was built, the
+/// handler fired zero times in ten presses. Every Cachebox button style goes through here.
+struct CacheboxPressed<Content: View>: View {
+    let isPressed: Bool
+    var isEnabled = true
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            // only on the way down: a tap on release as well would feel like two presses
+            .onChange(of: isPressed) { _, pressed in
+                if pressed, isEnabled { CacheboxHaptics.tap() }
+            }
+    }
+}
+
 /// Gives a button a short tap under the finger and dims it while held. The label is passed through
 /// untouched, so a row keeps the look it has in the list.
 struct CacheboxTapStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Pressable(configuration: configuration)
-    }
-
-    /// A view of its own, and that is the whole point: `makeBody` is called afresh around every
-    /// press, so a change handler written there never sees a change - it is a new handler each time.
-    /// Measured on the phone: the style was built, the handler never fired once. A nested view keeps
-    /// its identity across those rebuilds, so `onChange` works as expected.
-    private struct Pressable: View {
-        let configuration: Configuration
-
-        var body: some View {
-            configuration.label
-                .opacity(configuration.isPressed ? 0.55 : 1)
-                // only on the way down: a tap on release as well would feel like two presses
-                .onChange(of: configuration.isPressed) { _, pressed in
-                    if pressed { CacheboxHaptics.tap() }
-                }
+        CacheboxPressed(isPressed: configuration.isPressed) {
+            configuration.label.opacity(configuration.isPressed ? 0.55 : 1)
         }
     }
 }

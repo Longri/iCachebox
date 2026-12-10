@@ -407,6 +407,8 @@ struct MainButtonView: View {
 
     /// Cachebox `GestureButton.onTouchUp` after a drag.
     private func swipe(_ direction: SwipeDirection) {
+        // A swipe carries out a function just as a tap does, so it answers the same way.
+        CacheboxHaptics.tap()
         guard let function = button.functions.first(where: { $0.gesture == direction }),
               state.isEnabled(function.action) else { return }
         state.perform(function.action)

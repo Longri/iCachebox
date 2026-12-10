@@ -208,7 +208,7 @@ struct CacheboxMenu: View {
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CacheboxTapStyle())
                 .accessibilityLabel("Zurück")
             }
             Text(title)
@@ -322,21 +322,19 @@ private struct CacheboxRowStyle: ButtonStyle {
         Row(configuration: configuration, index: index)
     }
 
-    /// A view of its own, so that `onChange` has something to compare against: `makeBody` is called
-    /// afresh around every press, and a handler written there is a new one each time. Without this
-    /// the menu entries stayed silent while the main buttons already answered.
+    /// `isEnabled` has to be read in a view, not in `makeBody`, so that a greyed-out entry stays
+    /// silent: a dead menu item should not feel like a live one.
     private struct Row: View {
         let configuration: Configuration
         let index: Int
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
-            configuration.label
-                .opacity(isEnabled ? 1 : 0.4)
-                .background { CacheboxRowBox(index: index, isSelected: configuration.isPressed) }
-                .onChange(of: configuration.isPressed) { _, pressed in
-                    if pressed, isEnabled { CacheboxHaptics.tap() }
-                }
+            CacheboxPressed(isPressed: configuration.isPressed, isEnabled: isEnabled) {
+                configuration.label
+                    .opacity(isEnabled ? 1 : 0.4)
+                    .background { CacheboxRowBox(index: index, isSelected: configuration.isPressed) }
+            }
         }
     }
 }

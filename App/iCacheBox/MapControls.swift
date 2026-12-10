@@ -73,10 +73,12 @@ struct CacheboxButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        configuration.label
-            .background { CacheboxButtonFace(isPressed: configuration.isPressed, cornerRadius: cornerRadius) }
-            .contentShape(shape)
-            .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+        return CacheboxPressed(isPressed: configuration.isPressed) {
+            configuration.label
+                .background { CacheboxButtonFace(isPressed: configuration.isPressed, cornerRadius: cornerRadius) }
+                .contentShape(shape)
+                .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+        }
     }
 }
 
