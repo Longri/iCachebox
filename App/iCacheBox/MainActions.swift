@@ -25,8 +25,11 @@ extension AppState {
         case .torch: Torch.isAvailable
         // Cachebox `ShowParkingMenu.getEnabled`: always open; the dialog itself greys out what is not possible
         case .parking: true
-        // not built yet
+        case .filter: lists.current != nil
+        case .addWaypoint: selectedCache != nil
+        case .uploadDrafts: drafts.pendingCount > 0 && canUploadDrafts
         case .quickDraft: selectedCache != nil
+        // not built yet
         case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: false
         }
     }
@@ -44,6 +47,12 @@ extension AppState {
         case .torch: isTorchOn = Torch.set(!isTorchOn)
         case .parking: showParking = true
         case .quickDraft: showQuickDraft()
+        case .filter:
+            // the filter sheet belongs to the cache list, so the list comes up with it
+            show(.cacheList)
+            listUI.showFilter = true
+        case .addWaypoint: addWaypoint()
+        case .uploadDrafts: Task { await uploadAllDrafts() }
         case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: break
         }
     }

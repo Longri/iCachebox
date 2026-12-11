@@ -98,6 +98,8 @@ final class AppState {
     let parking = ParkingPlace()
     /// The logs the user wrote, until they go to geocaching.com (Cachebox `Drafts`).
     let drafts = LogDraftModel()
+    /// Which quick buttons the slider shows (Cachebox setting `quickButtonList`, Mehr › Schnellzugriffe).
+    let quickButtons = QuickButtonSettings()
     /// The parking place is the navigation target (Cachebox selects its pseudo cache "CBPark" instead).
     private(set) var targetsParking = false
     /// "Parkplatz" of the list and the "Sonstiges" button opens the dialog (Cachebox `ParkingMenu`).

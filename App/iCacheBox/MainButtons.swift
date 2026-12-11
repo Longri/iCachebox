@@ -143,6 +143,9 @@ enum MainAction: Hashable {
     case navigate, tracks, mapDownload
     case solver, solver2, photo, video, voiceNote
     case settings, help, torch
+    /// Only offered as quick buttons so far (Cachebox `ShowEditFilterSettings`, `AddWayPoint`, `UploadDrafts`);
+    /// the menus reach the same three places by their own entries.
+    case filter, addWaypoint, uploadDrafts
 
     var title: String {
         switch self {
@@ -165,6 +168,9 @@ enum MainAction: Hashable {
         case .settings: "Einstellungen"
         case .help: "Hilfe"
         case .torch: "Taschenlampe"
+        case .filter: "Filter"
+        case .addWaypoint: "Wegpunkt hinzufügen"
+        case .uploadDrafts: "Logs hochladen"
         }
     }
 
@@ -176,7 +182,7 @@ enum MainAction: Hashable {
         // "Parkplatz" is an everyday function (finding the car again), so it stays in every level
         // writing a log is one of the everyday functions, so it is in every level
         case .show, .share, .hint, .notes, .navigate, .mapDownload, .parking, .settings, .help, .torch,
-             .quickDraft: .standard
+             .quickDraft, .filter, .addWaypoint, .uploadDrafts: .standard
         case .browser, .trackables, .tracks: .advanced
         case .solver, .solver2, .photo, .video, .voiceNote: .expert
         }
@@ -203,6 +209,9 @@ enum MainAction: Hashable {
         case .settings: "gearshape"
         case .help: "questionmark.circle"
         case .torch: "flashlight.on.fill"
+        case .filter: "line.3.horizontal.decrease.circle"
+        case .addWaypoint: "mappin.and.ellipse"
+        case .uploadDrafts: "square.and.arrow.up"
         }
     }
 }

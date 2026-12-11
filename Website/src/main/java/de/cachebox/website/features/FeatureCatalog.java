@@ -159,7 +159,7 @@ public final class FeatureCatalog {
                     new Feature("bedienung-01", "Fünf Knöpfe: Tippen, Wischgesten und Langdruck wie in Cachebox", true),
                     new Feature("bedienung-02", "Kontextmenü je Ansicht", true),
                     new Feature("bedienung-03", "Gewählter Cache oben in allen Ansichten, mit Zusatzknöpfen und Cache-Info", true),
-                    new Feature("bedienung-04", "Zusatzknöpfe selbst belegen", false),
+                    new Feature("bedienung-04", "Zusatzknöpfe selbst belegen", true),
                     new Feature("bedienung-05", "Taschenlampe", true),
                     new Feature("bedienung-06", "App-Version anzeigen", true),
                     new Feature("bedienung-07", "Anzahl gefundener Caches und Credits anzeigen", false),

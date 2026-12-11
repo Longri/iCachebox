@@ -111,8 +111,10 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `RootView.MainScreen`: ZStack der Bereiche, einmal erzeugt bleiben sie (wie Tabs); Leiste verschwindet bei Tastatur.
     Darüber `CacheboxSlider.swift` wie Cachebox `Slider`/`QuickButtonList`: Leiste des gewählten Caches oben über
     allen Ansichten (`SliderBar`: letzte 5 Logs farbig, Typ-Icon, Name, `SizeDifficultyTerrain`, Entfernung; Tipp =
-    Details, Langdruck = Details/Auf der Karte), Herunterziehen zeigt `QuickButtonRow` (Grundbelegung Cachebox
-    `quickButtonList`, `QuickButton.action` → `MainAction`, Icons `Assets.xcassets/CacheboxQuick`), weiter ziehen
+    Details, Langdruck = Details/Auf der Karte), Herunterziehen zeigt `QuickButtonRow` (in `QuickButtons.swift`:
+    `QuickButton` = ein Zusatzknopf, `action` → `MainAction`, Icons `Assets.xcassets/CacheboxQuick`;
+    `QuickButtonSettings` = Wahl und Reihenfolge, UserDefaults `slider.quickButtonList`, Standard = Cachebox
+    `quickButtonList`; eingestellt in `QuickButtonsView.swift` = Mehr › Schnellzugriffe), weiter ziehen
     `SliderCacheInfo` (`VIEW_MODE_SLIDER`); Stopps `SliderStop`, Zusatzknöpfe gemerkt in UserDefaults
     `slider.quickButtons`. Breite per `GeometryReader` (am VStack gemessen hielt die Zusatzknopf-Zeile ihn breit);
     verdeckte Teile `allowsHitTesting(false)`, weil Clipping Treffer nicht begrenzt
@@ -413,7 +415,7 @@ Cachebox-Grundbelegung (Schnell-Entwurf und Auto-Sortieren ausgegraut, Solver eb
 D/T/Größe als Cachebox-Icons in Leiste, Liste (Zeile unten über die ganze Breite), Info-Blase und Slider-Info.
 Karte: Render-Statistik weg, Maßstab immer sichtbar (über MapKits „Rechtliches“), Zoom-Knöpfe unten rechts.
 Abweichungen: Cachebox schreibt in der Leiste „2/2.5S Name“ und lässt die Info bis unten aufziehen, hier Icons und
-Info nur so hoch wie nötig; Zusatzknöpfe nicht konfigurierbar; Statusleisten-Bereich hell grün, im Dunkelmodus
+Info nur so hoch wie nötig; Statusleisten-Bereich hell grün, im Dunkelmodus
 schwarz. Im Simulator geprüft (Ziehen in alle Stufen und zurück, Antippen/Langdruck der Leiste, Hinweis/Logs über
 Zusatzknöpfe, Log-Farben, Zoomen bis 6 und 21, schnelle Mehrfach-Tipps, Verblassen, Hoch-/Querformat und zurück,
 hell/dunkel). Nicht geprüft: echtes Gerät, iPad, VoiceOver, sehr schmale Breiten (Zusatzknöpfe scrollen dann).
@@ -1211,6 +1213,36 @@ global gesetzt nähme ein eigener Stil jedem Systemknopf sein Aussehen), das gr�
 in der Hand wirklich unterscheiden (der Simulator hat keine Taptic Engine), iPad (hat ebenfalls keine,
 dort wirken nur Dimmen und Blitzen), Verhalten bei abgeschalteter Systemhaptik oder im
 Energiesparmodus, VoiceOver.
+
+Schnellzugriffe einstellen (seit 11.12.2026, wie Cachebox `SettingsItem_QuickButton`): Mehr › Schnellzugriffe war
+bis hierher eine Platzhalterseite; jetzt wählt der Nutzer dort, welche Zusatzknöpfe über dem Slider stehen und in
+welcher Reihenfolge. Oben zeigt die Seite die Leiste so, wie sie beim Herunterziehen aussieht (`QuickButtonRow`
+mit `isPreview`, keine Taps, nichts ausgegraut), darunter die gewählten Knöpfe mit je zwei Pfeilen und einem roten
+Minus, dann die übrigen zum Anhängen, zuletzt „Cachebox-Grundbelegung“. Zur Wahl stehen die acht Knöpfe der
+Cachebox-Grundbelegung und dazu Cacheliste, Beschreibung, Karte, Kompass, Entwürfe, Wegpunkt hinzufügen, Filter,
+Parkplatz, Taschenlampe, Logs hochladen, Tracks, Trackables, Solver 2, Foto, Video und Sprachnotiz; was es noch
+nicht gibt, steht mit „noch nicht gebaut“ dabei. Dafür drei neue `MainAction`s – `filter` (zeigt erst die
+Cacheliste, weil das Filter-Sheet zu ihr gehört), `addWaypoint` und `uploadDrafts` –, die nur als Zusatzknopf
+auftauchen; die Menüs erreichen dieselben Stellen über ihre eigenen Einträge. Die fehlenden Icons sind aus
+Cachebox' `UI_IconPack.spp.atlas` geschnitten (48 × 48, als @2x abgelegt wie die vorhandenen; das Verfahren gegen
+`hintIcon` gegengeprüft, das schon im Katalog lag). `QuickButton`, `QuickButtonSettings` und `QuickButtonRow`
+liegen jetzt in `QuickButtons.swift` statt im Slider. Abweichungen: Cachebox hat eine Liste mit vier Knöpfen
+daneben (hoch, runter, löschen, hinzufügen) und muss erst eine Zeile auswählen – hier trägt jede Zeile ihre
+eigenen Knöpfe und die Hinzufügbaren stehen als eigene Gruppe darunter statt in einem Menü; Cachebox speichert
+die Ordinale seines `Action`-Enums ("1,15,14,19,12,23,2,13"), hier stehen die Namen in der Einstellung, damit
+eine neue Aktion niemandem die Belegung verschiebt; der letzte Knopf lässt sich nicht entfernen (eine leere
+Leiste wäre nur ein grünes Band); was zur Wahl steht, filtert der Funktionsumfang (Cachebox bietet immer alles).
+Dabei gelernt: `.disabled` grau färben muss die Seite selbst – `CacheboxTapStyle` ist ein `PrimitiveButtonStyle`,
+und so einer wird von SwiftUI nicht gedimmt; der Reset-Knopf und das Minus der letzten Zeile sahen sonst
+benutzbar aus und taten nichts. Im Simulator geprüft (Grundbelegung sichtbar, Karte hinzufügen und als Knopf
+auslösen – die Karte kommt –, Hinweis nach vorn schieben, Spoiler entfernen, Neustart behält die Wahl, bis auf
+einen Knopf leeren – das Minus wird grau –, Expert zeigt die ganze Liste, Grundbelegung setzt zurück und der
+Knopf wird grau, Vorschau und Leiste gleichen sich). Nicht geprüft: echtes Gerät, iPad, VoiceOver, Querformat,
+sehr viele Knöpfe (die Leiste scrollt dann), Haptik der neuen Knöpfe in der Hand.
+Anleitung um „Die Zusatzknöpfe selbst wählen“ samt Screenshot (`schnellzugriffe.png`) ergänzt, der Hinweis auf
+die Grundbelegung in „Der gewählte Cache und die Zusatzknöpfe“ nachgezogen und „eine eigene Auswahl der
+Zusatzknöpfe“ aus „Noch nicht enthalten“ gestrichen. Website: `bedienung-04` („Zusatzknöpfe selbst belegen“) im
+Funktionskatalog auf erledigt, Stand-Datum auf den 11.12.2026.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

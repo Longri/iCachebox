@@ -226,8 +226,9 @@ Mit der Leiste machst du Folgendes:
 
 - **Antippen** öffnet seine Details.
 - **Lange drücken** bietet **Details** und **Auf der Karte**.
-- **Herunterziehen** zeigt darüber die **Zusatzknöpfe** für den schnellen Griff, wie in der Grundeinstellung von
-  Cachebox: Wegpunkte, Hinweis, Spoiler, Schnell-Entwurf, automatisch sortieren, Notizen, Logs und Solver.
+- **Herunterziehen** zeigt darüber die **Zusatzknöpfe** für den schnellen Griff. In der Grundeinstellung sind es
+  die acht von Cachebox: Wegpunkte, Hinweis, Spoiler, Schnell-Entwurf, automatisch sortieren, Notizen, Logs und
+  Solver; welche es sind, bestimmst du selbst (siehe „Die Zusatzknöpfe selbst wählen“).
   Der **Schnell-Entwurf** legt mit einem Tipp ein Log an (siehe „Logs schreiben und hochladen“).
   Ausgegraute Knöpfe gibt es noch nicht; der Hinweis ist grau, wenn der Cache keinen hat.
 - **Weiter herunterziehen** klappt unter den Zusatzknöpfen alles Wichtige zum Cache auf: Owner und Versteckdatum,
@@ -242,6 +243,30 @@ Mit der Leiste machst du Folgendes:
 iCacheBox merkt sich je Liste den zuletzt gewählten Cache, auch nach einem Neustart. Wechselst du die Liste, ist
 deren zuletzt gewählter Cache wieder gewählt; in einer neuen Liste ist zunächst keiner gewählt und die Leiste zeigt
 „Kein Cache gewählt“.
+
+### Die Zusatzknöpfe selbst wählen
+
+![Mehr › Schnellzugriffe](bilder/schnellzugriffe.png)
+
+Unter **Mehr › Schnellzugriffe** stellst du ein, welche Knöpfe in der Leiste stehen und in welcher Reihenfolge –
+wie in den Einstellungen von Cachebox.
+
+Oben siehst du die Leiste so, wie sie beim Herunterziehen aussehen wird. Darunter stehen unter **In der Leiste**
+die gewählten Knöpfe:
+
+- die **Pfeile** schieben einen Knopf nach vorn oder nach hinten; am Ende der Leiste geht es vorn weiter;
+- das **rote Minus** nimmt ihn heraus. Der letzte Knopf bleibt stehen, damit die Leiste nicht leer ist.
+
+Unter **Hinzufügen** stehen die übrigen Knöpfe; ein Tipp hängt einen davon hinten an die Leiste an. Zur Wahl
+stehen die Ansichten (Cacheliste, Beschreibung, Wegpunkte, Logs, Spoiler, Karte, Kompass, Entwürfe) und die
+Funktionen Hinweis, Notizen, Schnell-Entwurf, Wegpunkt hinzufügen, Filter, Parkplatz, Taschenlampe und Logs
+hochladen. Was noch nicht gebaut ist, steht mit dem Vermerk „noch nicht gebaut“ dabei und bleibt in der Leiste
+ausgegraut. Wie viel zur Wahl steht, hängt vom **Funktionsumfang** ab (siehe dort).
+
+**Cachebox-Grundbelegung** ganz unten setzt die acht Knöpfe zurück, mit denen Cachebox startet.
+
+Je mehr Knöpfe du wählst, desto kleiner werden sie; passen sie nicht mehr nebeneinander, lässt sich die Leiste
+seitlich schieben. Die Wahl bleibt über den Neustart hinweg erhalten.
 
 ## Cache-Details
 
@@ -713,7 +738,7 @@ Unter **Sonstiges › Mehr › Einstellungen** stehen drei Dinge: der Funktionsu
 (siehe „Offline-Karten“) und die Annäherung (siehe unten).
 
 Cachebox hat viele Funktionen – mehr, als man am Anfang braucht. Unter **Funktionsumfang** stellst du darum ein,
-wie viel in den Menüs steht:
+wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur Wahl steht:
 
 - **Standard** (voreingestellt): nur das, was man zum Suchen braucht – Liste, Filter, Import, Karte, Kompass,
   Details, Hinweis, Notiz, Navigieren, Wegpunkte anlegen und als Ziel wählen, **Nach Kompass ausrichten**,
@@ -802,6 +827,6 @@ geocaching.com laden“; eine ganze Liste auf einmal aktualisieren geht damit no
 inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP,
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
 fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Bilder und Trackables zum Log, Solver,
-Tracks, Trackables, Foto, Video und Sprachnotiz sowie eine eigene Auswahl der Zusatzknöpfe. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
+Tracks, Trackables, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.

@@ -41,7 +41,12 @@ struct MoreView: View {
                     Label("Karten und Themes", systemImage: "map")
                 }
                 .cacheboxListRow(index: 3)
-                row("Schnellzugriffe", "rectangle.grid.1x2", index: 4)
+                NavigationLink {
+                    QuickButtonsView().cacheboxArrival()
+                } label: {
+                    Label("Schnellzugriffe", systemImage: "rectangle.grid.1x2")
+                }
+                .cacheboxListRow(index: 4)
                 NavigationLink {
                     SettingsView().cacheboxArrival()
                 } label: {

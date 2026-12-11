@@ -14,55 +14,6 @@ import SwiftUI
 // Cachebox lets the cache info cover the whole view and snaps there or back to the top; here it opens as far as its
 // content needs, so the view below stays visible.
 
-/// A quick button (Cachebox `Action` in the `QuickButtonList`). The list is the Cachebox default
-/// (`quickButtonList = "1,15,14,19,12,23,2,13"`); choosing the buttons (Cachebox settings) is not built yet.
-enum QuickButton: CaseIterable, Identifiable {
-    case waypoints, hint, spoiler, quickDraft, autoResort, notes, logs, solver
-
-    var id: Self { self }
-
-    /// Sprite of the Cachebox day skin (`Assets.xcassets/CacheboxQuick`, `Action.action.getIcon()`).
-    var imageName: String {
-        switch self {
-        case .waypoints: "waypointListIcon"
-        case .hint: "hintIcon"
-        case .spoiler: "imagesIcon"
-        case .quickDraft: "FieldNote"
-        case .autoResort: "autoSortOffIcon"
-        case .notes: "userdata"
-        case .logs: "listIcon"
-        case .solver: "solverIcon"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .waypoints: "Wegpunkte"
-        case .hint: "Hinweis"
-        case .spoiler: "Spoiler"
-        case .quickDraft: "Schnell-Entwurf"
-        case .autoResort: "Automatisch sortieren"
-        case .notes: "Notizen"
-        case .logs: "Logs"
-        case .solver: "Solver"
-        }
-    }
-
-    /// What the button does; `nil` while it is not built (auto-resort needs a resorting list).
-    var action: MainAction? {
-        switch self {
-        case .waypoints: .show(.waypoints)
-        case .hint: .hint
-        case .spoiler: .show(.spoiler)
-        case .quickDraft: .quickDraft
-        case .autoResort: nil
-        case .notes: .notes
-        case .logs: .show(.logs)
-        case .solver: .solver
-        }
-    }
-}
-
 /// Where the slider bar rests.
 enum SliderStop: Int, CaseIterable {
     case closed, quickButtons, info
@@ -88,7 +39,9 @@ struct CacheboxSlider<Content: View>: View {
     @State private var infoHeight: CGFloat = 0
     @State private var areaHeight: CGFloat = 600
 
-    private var quickHeight: CGFloat { QuickButtonRow.height(width: width) }
+    private var quickHeight: CGFloat {
+        QuickButtonRow.height(width: width, count: state.quickButtons.buttons.count)
+    }
 
     /// Under the status bar: the skin green, black in dark mode, where the status bar is white.
     private static var statusBarColor: Color {
@@ -201,84 +154,6 @@ private extension View {
         } else {
             self
         }
-    }
-}
-
-// MARK: - Quick buttons
-
-/// Cachebox `QuickButtonList`: a row of square buttons on the `button-list-back` band; they fill the width up to a
-/// size and scroll sideways on narrow screens.
-private struct QuickButtonRow: View {
-    let width: CGFloat
-    @Environment(AppState.self) private var state
-
-    private static let spacing: CGFloat = 4
-    private static let padding: CGFloat = 4
-
-    /// Button size for the width: all buttons side by side, 40 to 54 pt.
-    static func buttonSize(width: CGFloat) -> CGFloat {
-        let count = CGFloat(QuickButton.allCases.count)
-        let fitting = ((width - 2 * padding - (count - 1) * spacing) / count).rounded(.down)
-        return min(54, max(40, fitting))
-    }
-
-    static func height(width: CGFloat) -> CGFloat { buttonSize(width: width) + 2 * padding }
-
-    /// The buttons need more than the width (only below about 360 pt, e.g. iPad split view).
-    private static func scrolls(width: CGFloat) -> Bool {
-        let count = CGFloat(QuickButton.allCases.count)
-        return count * buttonSize(width: width) + (count - 1) * spacing + 2 * padding > width
-    }
-
-    var body: some View {
-        // a scroll view only where needed: it holds touches back a moment before the buttons get them
-        if Self.scrolls(width: width) {
-            ScrollView(.horizontal) { buttons }
-                .scrollIndicators(.hidden)
-                .row(width: width)
-        } else {
-            buttons
-                .frame(width: width)
-                .row(width: width)
-        }
-    }
-
-    private var buttons: some View {
-        let size = Self.buttonSize(width: width)
-        return HStack(spacing: Self.spacing) {
-            ForEach(QuickButton.allCases) { button in
-                let enabled = button.action.map(state.isEnabled) ?? false
-                Button {
-                    if let action = button.action { state.perform(action) }
-                } label: {
-                    Image(button.imageName)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .padding(size * 0.15)   // Cachebox: the icon at 70 % of the button
-                        .opacity(enabled ? 1 : 0.25)
-                        .frame(width: size, height: size)
-                }
-                .buttonStyle(CacheboxButtonStyle(cornerRadius: 8))
-                .disabled(!enabled)
-                .accessibilityLabel(button.title)
-            }
-        }
-        .padding(Self.padding)
-    }
-}
-
-private extension View {
-    /// Height and background of the quick button row.
-    func row(width: CGFloat) -> some View {
-        self
-            .frame(height: QuickButtonRow.height(width: width))
-            .background {
-                Image("button-list-back")
-                    .resizable()
-                    .ignoresSafeArea(edges: .horizontal)
-                    .accessibilityHidden(true)
-            }
     }
 }
 
