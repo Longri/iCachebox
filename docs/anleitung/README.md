@@ -509,6 +509,32 @@ Unten hast du die Wahl:
 Ein **Gefunden**-Log markiert den Cache in der Liste als gefunden, auch wenn es noch als Entwurf liegt.
 Löschst du den Entwurf wieder, nimmt iCacheBox den Fund zurück.
 
+### Bilder zum Log
+
+![Bilder zum Log](bilder/log-bilder.png)
+
+Unter dem Logtext steht **Bilder**. **Wählen** öffnet deine Fotos (bis zu acht auf einmal), **Kamera**
+nimmt gleich eines auf. Die Bilder liegen beim Entwurf auf dem iPhone und gehen erst mit dem Log hinaus –
+auch das funktioniert also ohne Netz.
+
+Ein Tipp auf ein Bild öffnet es: Dort gibst du ihm **Titel** und **Beschreibung**, die auf geocaching.com
+unter dem Bild stehen, oder nimmst es mit **Bild entfernen** wieder weg. Ist es schon hochgeladen, sagt
+der Dialog das, und beim Entfernen verschwindet es auch auf geocaching.com.
+
+Der Knopf unten sagt, was noch wartet: **Hochladen (+2 Bilder)**. Jedes Bild wird vorher auf 1600 Pixel
+Kantenlänge gebracht und als JPEG gepackt – das spart unterwegs Daten, und geocaching.com nimmt sonst
+ohnehin nichts über 5 MB an.
+
+### Ein Log noch einmal ändern
+
+Lädst du einen Entwurf hoch, der schon ein Log auf geocaching.com ist (er trägt die Wolke), schreibt
+iCacheBox **dasselbe Log um**, statt ein zweites anzulegen – Text, Typ, Datum und Favoritenpunkt kommen
+neu, die Bilder bleiben daran. So korrigierst du einen Tippfehler, ohne dass zwei Logs am Cache stehen.
+
+Mit **Log auf geocaching.com löschen** aus dem Zeilenmenü nimmst du es ganz zurück. Der Entwurf bleibt
+dabei liegen und wartet wieder – du kannst ihn also in Ruhe neu schreiben und noch einmal hochladen. Beim
+Cache verschwindet das gelöschte Log samt seinen Bildern.
+
 ### Schnell-Entwurf
 
 Zieh die Leiste des gewählten Caches herunter und tippe auf den Knopf mit dem Smiley. Ein Tipp auf
@@ -524,10 +550,13 @@ und Text. Rechts steht, woran du bist:
 
 - eine **Uhr**: wartet noch,
 - eine **Wolke mit Haken**: ist hochgeladen,
-- ein **rotes Herz**: mit Favoritenpunkt.
+- ein **rotes Herz**: mit Favoritenpunkt,
+- ein **Bildsymbol mit Zahl**: so viele Bilder hängen daran.
 
 Ein Tipp auf die Zeile öffnet ihr Menü – **Bearbeiten**, **Hochladen**, **Als (nicht) hochgeladen
-markieren**, **Log im Browser öffnen**, **Cache wählen** und **Löschen**.
+markieren**, **Log im Browser öffnen**, **Log auf geocaching.com löschen**, **Cache wählen** und
+**Löschen**. **Löschen** nimmt nur den Entwurf vom iPhone; was schon auf geocaching.com steht, bleibt
+dort stehen.
 
 Über **⋯** oben rechts lädst du mit **Logs hochladen** alle wartenden auf einmal hoch, ältestes zuerst.
 Geht dabei etwas schief – abgelaufene Anmeldung, kein Netz –, hält der Lauf an und sagt, woran es lag;
@@ -542,6 +571,8 @@ das, bevor es überhaupt losschickt.
 **Als Datei exportieren …** schreibt alle wartenden Entwürfe in eine `geocache_visits.txt` – das Format, das
 Garmin-Geräte schreiben und das geocaching.com unter **Drafts › Upload** selbst einliest. Du kannst die
 Datei teilen, in Dateien sichern oder dir selbst schicken und deine Logs dann am Rechner hochladen.
+
+Bilder kann die Datei nicht mitnehmen – die gehen nur mit **Hochladen** hinaus.
 
 ## Offline-Karten
 

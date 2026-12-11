@@ -1244,6 +1244,55 @@ die Grundbelegung in „Der gewählte Cache und die Zusatzknöpfe“ nachgezogen
 Zusatzknöpfe“ aus „Noch nicht enthalten“ gestrichen. Website: `bedienung-04` („Zusatzknöpfe selbst belegen“) im
 Funktionskatalog auf erledigt, Stand-Datum auf den 11.12.2026.
 
+Bilder zum Log, Log ändern und zurücknehmen (seit 11.12.2026; Bilder kennt Cachebox über die offizielle API,
+Ändern und Löschen eines geposteten Logs kann es gar nicht): Unter dem Logtext steht jetzt **Bilder** –
+**Wählen** öffnet den `PhotosPicker` (bis zu acht auf einmal, ohne Berechtigungsdialog), **Kamera** den
+`UIImagePickerController`, wo es eine gibt. Die Bilder liegen beim Entwurf unter
+`Documents/LogImages/<Entwurfs-UUID>/` (`LogImageStore`, Tabelle `draft_images`, Schema 3 der
+Entwurfsdatenbank) und gehen erst mit dem Log hinaus, also auch ohne Netz. Ein Tipp öffnet den Bilddialog
+mit Titel und Beschreibung (auf geocaching.com der Text unter dem Bild) und „Bild entfernen"; ist es schon
+oben, nimmt das Entfernen es auch dort weg. Der Knopf zählt nur, was noch wartet („Hochladen (+2 Bilder)"),
+ein zweiter Lauf verspricht also nichts doppelt.
+Der Weg hinaus ist der von c:geo (`GCLogAPI`/`GCWebAPI`, Apache-2.0, master HEAD
+`6743fb9fa47eea8fd4aa1bdf1e3e571cf5f144d2`, nachgesehen am 11.12.2026; kein Code übernommen): erst das Log
+(`web.logs.createGeocacheLog`), dann je Bild ein `POST /api/live/v1/logs/<GL…>/images` als multipart (Teil
+`image`), und der Bildtext hinterher als eigener `PUT /api/live/v1/images/<GL…>/<guid>/replace` – mit den
+Bytes zusammen geschickt läuft der Server in eine Zeitüberschreitung (so steht es in c:geo). Gelöscht wird
+ein Bild mit `web.images.delete` (Schlüssel `refCode` + `guid`). Ein Entwurf, der schon ein `GL…` trägt,
+wird **umgeschrieben** statt neu angelegt (`web.logs.updateGeocacheLog`); dabei müssen die guids der Bilder
+mitgeschickt werden, sonst nimmt der Server sie vom Log. „Log auf geocaching.com löschen" im Zeilenmenü
+ruft `web.logs.deleteGeocacheLog` (Grund „Vom Logschreiber gelöscht."), setzt den Entwurf wieder auf
+wartend, vergisst die guids seiner Bilder und nimmt das Log samt seinen Bildern aus der Listendatenbank –
+`mergeLogs` löscht ja nie, ohne `CacheDatabase.deleteLog(id:cacheCode:)` stünde es für immer beim Cache.
+Abweichungen: Jedes Bild wird vorher auf 1600 px Kantenlänge gebracht und als JPEG (0,8) gepackt, über 5 MB
+noch einmal mit 0,5 – Cachebox und c:geo schicken das Original; der MIME-Typ kommt aus den ersten Bytes
+(c:geo schreibt immer `image/jpeg`); die Bilddateien bleiben **lokal** und gehen bewusst nicht in den
+iCloud-Abgleich (sie sind groß, und auf geocaching.com liegen sie ohnehin); die Feldnotiz-Datei
+(`geocache_visits.txt`) kann keine Bilder mitnehmen, das Format hat kein Feld dafür; keine Trackables im
+Log, kein Hochladen im Hintergrund, keine Textvorlagen. Dabei behoben: Der Banner der letzten Aktion blieb
+beim Wechsel des Caches stehen, und die Bildzahl in der Entwurfszeile hinkte hinterher, bis die Liste neu
+gelesen wurde (`setImageCount`).
+Geprüft: 323 Tests in CacheboxCore, davon 29 neue (Adressen, multipart-Rumpf, Dateinamen-Härtung,
+MIME-Erkennung, Bildtext mit Umlauten, Antwort mit guid, abgelehntes Bild, Rümpfe für Ändern und Löschen,
+`refCode` gegen `referenceCode`, Entwurfsbilder in der Datenbank, ein Log mit seinen Bildern aus der Liste
+nehmen, dazu vier Läufe über echtes HTTP gegen `TinyHTTPServer`), und im Simulator der ganze Weg gegen
+einen lokalen Testserver statt geocaching.com: zwei Bilder wählen, Titel setzen, hochladen (genau ein
+`createGeocacheLog`, je Bild ein `images`-POST, der `replace` nur für das mit Titel; die empfangenen
+Dateien sind echte JPEGs, 1600 px lang), Text ändern und erneut hochladen (nur `updateGeocacheLog`, beide
+guids kommen mit, kein zweites Log, keine Bilder noch einmal), Bild aus dem Dialog entfernen
+(`web.images.delete` geht hinaus), Log löschen (`deleteGeocacheLog`; das Log und sein Bild sind danach auch
+in der Listendatenbank weg, der Entwurf wartet wieder, der Knopf sagt wieder „Hochladen (+1 Bild)"),
+Entwurf ohne Text wird vor jeder Anfrage abgewiesen.
+Nicht geprüft: **das echte geocaching.com – es wurde in dieser Sitzung nicht angefasst und kein Konto
+benutzt**, die Endpunkte sind also nur gegen den Testserver und gegen c:geos Quelltext belegt; die Kamera
+(der Simulator hat keine); ein abgelehntes Bild am echten Dienst (zu groß, zu viele, Basic-Konto); sehr
+viele oder sehr große Bilder an einem Log; Verhalten bei Netzabriss mitten im Bild-Upload; iPad, VoiceOver,
+echtes Gerät.
+Anleitung um „Bilder zum Log" und „Ein Log noch einmal ändern" samt Screenshot (`log-bilder.png`) ergänzt,
+`entwuerfe.png` neu aufgenommen (Bildsymbol mit Zahl in der Zeile). Website: `loggen-08` („Bilder zum Log
+hochladen, mit Titel und Beschreibung") und das neue `loggen-09` („Hochgeladenes Log ändern oder auf
+geocaching.com löschen") auf erledigt, Trackables stehen als `loggen-10` weiter offen.
+
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
 Nachtmodus, Kachel-Cache auf Platte, Pixel-Vergleich gegen Java-AWT-Rendering, SVG `<use>`/Gradienten/`<pattern>` (betrifft z. B.

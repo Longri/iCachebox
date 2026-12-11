@@ -41,8 +41,8 @@ public final class WishCatalog {
                     "Die Navigations-App frei wählen, Routen berechnen und Töne bei GPS-Verlust hören.",
                     List.of("navigation-11", "navigation-12", "navigation-13", "karte-24", "karte-28")),
             new Wish("logging", "Logs komfortabler schreiben",
-                    "Textvorlagen mit Platzhaltern und Bilder zum Log nutzen.",
-                    List.of("loggen-07", "loggen-08")),
+                    "Textvorlagen mit Platzhaltern nutzen und Trackables im Log loggen.",
+                    List.of("loggen-07", "loggen-10")),
             new Wish("data", "Cache-Daten austauschen",
                     "GPX exportieren und bestehende Cachebox- oder GSAK-Datenbanken übernehmen.",
                     List.of("cacheliste-19", "cacheliste-20", "cacheliste-21")));

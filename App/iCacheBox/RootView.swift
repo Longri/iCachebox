@@ -80,6 +80,9 @@ private struct MainScreen: View {
             // the sign-in of the last launch: name from UserDefaults, numbers from the API
             Task { await state.account.restore() }
             Task { await state.web.restore() }
+            // picture folders of drafts that are long gone (a draft deleted while the editor was open
+            // leaves its photos behind)
+            Task { await state.drafts.purgeImageFolders() }
             await state.openList(state.lists.currentName)
         }
         // details of the selected cache for the cache views, the compass and the menus; again after a change of the

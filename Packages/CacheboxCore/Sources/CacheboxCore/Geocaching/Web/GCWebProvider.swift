@@ -152,10 +152,7 @@ extension GCWebProvider {
             throw GCWebError.logIncomplete("Das Log hat noch keinen Text.")
         }
         let web = session.addresses.web
-        let tokenData = try await session.authorizedData(for: GCWebLog.csrfURL(web: web))
-        guard let csrf = GCWebLog.csrfToken(tokenData) else {
-            throw GCWebError.parserChanged("kein CSRF-Token")
-        }
+        let csrf = try await csrfToken()
         let body = try GCWebLog.createLogBody(post)
         let answer = try await session.authorizedData(for: GCWebLog.createLogURL(web: web), method: "POST",
                                                       body: body, contentType: "application/json",
@@ -166,20 +163,124 @@ extension GCWebProvider {
     /// Posts a draft as a log and answers with the draft, marked as uploaded.
     ///
     /// `isPremiumMember` decides whether the favourite point is sent at all: the website leaves the field
-    /// out for basic accounts, and so does c:geo.
-    public func upload(_ draft: LogDraft, isPremiumMember: Bool) async throws -> LogDraft {
+    /// out for basic accounts, and so does c:geo. The pictures are not sent here - they are hung on the
+    /// log afterwards (`uploadImage`), because they need its `GL…` code.
+    public func upload(_ draft: LogDraft, isPremiumMember: Bool,
+                       imageGUIDs: [String] = []) async throws -> LogDraft {
         guard draft.isGeocachingCom else {
             throw GCWebError.logIncomplete("\(draft.cacheCode) ist kein Cache von geocaching.com.")
         }
         let post = GCWebLog.Post(cacheCode: draft.cacheCode, type: draft.type, date: draft.date,
                                  text: draft.text,
-                                 usedFavoritePoint: isPremiumMember ? draft.usedFavoritePoint : nil)
-        let posted = try await createLog(post)
+                                 usedFavoritePoint: isPremiumMember ? draft.usedFavoritePoint : nil,
+                                 imageGUIDs: imageGUIDs)
+        // A draft that already carries a `GL…` has been posted before: it is changed, not written again.
+        // Posting it twice would leave two logs on the cache and no way to tell them apart.
+        let posted = draft.logReference.hasPrefix("GL")
+            ? try await editLog(post, logReference: draft.logReference)
+            : try await createLog(post)
         var uploaded = draft
         uploaded.isUploaded = true
         uploaded.uploadedAt = Date()
         uploaded.logReference = posted.referenceCode
         uploaded.usedFavoritePoint = posted.usedFavoritePoint
         return uploaded
+    }
+
+    /// Changes a log that is already on geocaching.com.
+    ///
+    /// `imageGUIDs` has to carry every picture that is to stay on the log: the server writes the array as
+    /// it comes, so an empty one takes them all off.
+    @discardableResult
+    public func editLog(_ post: GCWebLog.Post, logReference: String) async throws -> GCWebLog.Posted {
+        guard logReference.hasPrefix("GL") else {
+            throw GCWebError.logIncomplete("Das Log hat keine Kennung von geocaching.com.")
+        }
+        guard !post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw GCWebError.logIncomplete("Das Log hat keinen Text.")
+        }
+        let web = session.addresses.web
+        let csrf = try await csrfToken()
+        let body = try GCWebLog.updateLogBody(post, logReference: logReference)
+        let answer = try await session.authorizedData(for: GCWebLog.updateLogURL(web: web), method: "POST",
+                                                      body: body, contentType: "application/json",
+                                                      headers: ["CSRF-Token": csrf])
+        return try GCWebLog.posted(answer)
+    }
+
+    /// Takes a log off geocaching.com again.
+    public func deleteLog(_ logReference: String, reason: String = "") async throws {
+        guard logReference.hasPrefix("GL") else {
+            throw GCWebError.logIncomplete("Das Log hat keine Kennung von geocaching.com.")
+        }
+        let web = session.addresses.web
+        let csrf = try await csrfToken()
+        let body = try GCWebLog.deleteLogBody(logReference: logReference, reason: reason)
+        let answer = try await session.authorizedData(for: GCWebLog.deleteLogURL(web: web), method: "POST",
+                                                      body: body, contentType: "application/json",
+                                                      headers: ["CSRF-Token": csrf])
+        try GCWebLog.deleted(answer)
+    }
+
+    /// The token every writing request carries.
+    private func csrfToken() async throws -> String {
+        let data = try await session.authorizedData(for: GCWebLog.csrfURL(web: session.addresses.web))
+        guard let csrf = GCWebLog.csrfToken(data) else {
+            throw GCWebError.parserChanged("kein CSRF-Token")
+        }
+        return csrf
+    }
+}
+
+// MARK: - Pictures on a log
+
+extension GCWebProvider {
+    /// Hangs one picture on a log that is already there, and answers with what geocaching.com called it.
+    ///
+    /// Two requests at most: the bytes, then - only if there is a title or a text - the caption. Nothing is
+    /// repeated on its own: a picture that may or may not have arrived must not be sent twice.
+    public func uploadImage(_ data: Data, fileName: String = "bild.jpg", name: String = "",
+                            description: String = "",
+                            to logReference: String) async throws -> GCWebLogImage.Uploaded {
+        guard logReference.hasPrefix("GL") else {
+            throw GCWebError.logIncomplete("Das Log hat keine Kennung von geocaching.com.")
+        }
+        guard !data.isEmpty else { throw GCWebError.logIncomplete("Das Bild ist leer.") }
+        guard data.count <= GCWebLogImage.maxBytes else {
+            throw GCWebError.logIncomplete("Das Bild ist größer als 5 MB.")
+        }
+        let web = session.addresses.web
+        let csrf = try await csrfToken()
+        let boundary = GCWebLogImage.boundary()
+        let body = GCWebLogImage.multipartBody(data, fileName: fileName,
+                                               mimeType: GCWebLogImage.mimeType(of: data),
+                                               boundary: boundary)
+        let answer = try await session.authorizedData(
+            for: GCWebLogImage.uploadURL(logReference: logReference, web: web), method: "POST", body: body,
+            contentType: GCWebLogImage.contentType(boundary: boundary), headers: ["CSRF-Token": csrf])
+        let uploaded = try GCWebLogImage.uploaded(answer)
+        // The caption goes separately. If it fails the picture is still on the log, so the error is not
+        // passed on - it would read as "the picture did not go", which is not what happened.
+        if let caption = GCWebLogImage.captionBody(name: name, description: description) {
+            _ = try? await session.authorizedData(
+                for: GCWebLogImage.replaceURL(logReference: logReference, guid: uploaded.guid, web: web),
+                method: "PUT", body: caption, contentType: GCWebLogImage.captionContentType,
+                headers: ["CSRF-Token": csrf])
+        }
+        return uploaded
+    }
+
+    /// Takes a picture off a log again.
+    public func deleteImage(guid: String, from logReference: String) async throws {
+        guard !guid.isEmpty, logReference.hasPrefix("GL") else {
+            throw GCWebError.logIncomplete("Das Bild hat keine Kennung von geocaching.com.")
+        }
+        let web = session.addresses.web
+        let csrf = try await csrfToken()
+        let body = try GCWebLogImage.deleteBody(logReference: logReference, guid: guid)
+        let answer = try await session.authorizedData(for: GCWebLogImage.deleteURL(web: web), method: "POST",
+                                                      body: body, contentType: "application/json",
+                                                      headers: ["CSRF-Token": csrf])
+        try GCWebLog.deleted(answer)
     }
 }

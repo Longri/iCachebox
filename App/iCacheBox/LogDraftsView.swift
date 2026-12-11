@@ -11,6 +11,7 @@ struct LogDraftsView: View {
     @Environment(AppState.self) private var state
     @State private var chosen: LogDraft?
     @State private var draftToDelete: LogDraft?
+    @State private var postedToDelete: LogDraft?
 
     private var model: LogDraftModel { state.drafts }
 
@@ -33,7 +34,7 @@ struct LogDraftsView: View {
                     Button {
                         chosen = draft
                     } label: {
-                        LogDraftRow(draft: draft)
+                        LogDraftRow(draft: draft, imageCount: model.imageCounts[draft.uuid] ?? 0)
                     }
                     .buttonStyle(.plain)
                     .cacheboxListRow(index: index)
@@ -77,6 +78,18 @@ struct LogDraftsView: View {
                  ? "\(draft.typeTitle) für \(draft.cacheName) löschen? Der Cache gilt dann nicht mehr als gefunden."
                  : "\(draft.typeTitle) für \(draft.cacheName) löschen?")
         }
+        // taking the log off geocaching.com is the one step here that reaches outside the device
+        .alert("Log auf geocaching.com löschen", isPresented: Binding(get: { postedToDelete != nil },
+                                                                      set: { if !$0 { postedToDelete = nil } }),
+               presenting: postedToDelete) { draft in
+            Button("Löschen", role: .destructive) {
+                Task { await state.deletePostedLog(draft) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { draft in
+            Text("\(draft.logReference) wird auf geocaching.com gelöscht, mit seinen Bildern. "
+                 + "Der Entwurf bleibt hier und wartet dann wieder.")
+        }
     }
 
     private func detentHeight(for draft: LogDraft) -> CGFloat {
@@ -95,6 +108,8 @@ struct LogDraftsView: View {
             state.selectCache(of: draft)
         case .openLog:
             if let url = draft.logURL { UIApplication.shared.open(url) }
+        case .deletePosted:
+            postedToDelete = draft
         case .delete:
             draftToDelete = draft
         }
@@ -166,6 +181,8 @@ struct LogDraftsView: View {
 /// One line of the list (Cachebox `DraftViewItem`: icon and type on top, cache below, then the text).
 private struct LogDraftRow: View {
     let draft: LogDraft
+    /// How many pictures hang on it; counted once for the whole list, not row by row.
+    var imageCount: Int = 0
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -179,6 +196,14 @@ private struct LogDraftRow: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.black)
                     Spacer(minLength: 0)
+                    if imageCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "photo")
+                            Text("\(imageCount)")
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Color.black.opacity(0.6))
+                    }
                     if draft.usedFavoritePoint {
                         Image(systemName: "heart.fill")
                             .font(.caption2)
@@ -215,7 +240,7 @@ private struct LogDraftRow: View {
 /// The menu of one draft (Cachebox `DraftsView.onItemClicked`), as a small Cachebox dialog.
 private struct LogDraftMenu: View {
     enum Action {
-        case edit, upload, toggleUploaded, selectCache, openLog, delete
+        case edit, upload, toggleUploaded, selectCache, openLog, deletePosted, delete
     }
 
     let draft: LogDraft
@@ -231,7 +256,7 @@ private struct LogDraftMenu: View {
     private static func entryCount(for draft: LogDraft) -> Int {
         var count = 4      // edit, mark, select cache, delete
         if draft.isPending { count += 1 }
-        if draft.logURL != nil { count += 1 }
+        if draft.logURL != nil { count += 2 }   // open in the browser, delete it there
         return count
     }
 
@@ -257,6 +282,8 @@ private struct LogDraftMenu: View {
                     }
                     if draft.logURL != nil {
                         entry("Log im Browser öffnen", "safari") { run(.openLog) }
+                        entry("Log auf geocaching.com löschen", "trash.slash", isEnabled: state.canUploadDrafts,
+                              isDestructive: true) { run(.deletePosted) }
                     }
                     entry("Cache wählen", "scope") { run(.selectCache) }
                     entry("Löschen", "trash", isDestructive: true) { run(.delete) }

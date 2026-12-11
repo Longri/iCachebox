@@ -93,7 +93,9 @@ public final class FeatureCatalog {
                     new Feature("loggen-05", "Logs hochladen oder als Feldnotiz-Datei exportieren", true),
                     new Feature("loggen-06", "Entwürfe als hochgeladen markieren und löschen", true),
                     new Feature("loggen-07", "Textvorlagen mit Platzhaltern", false),
-                    new Feature("loggen-08", "Bilder und Trackables zum Log hochladen", false))),
+                    new Feature("loggen-08", "Bilder zum Log hochladen, mit Titel und Beschreibung", true),
+                    new Feature("loggen-09", "Hochgeladenes Log ändern oder auf geocaching.com löschen", true),
+                    new Feature("loggen-10", "Trackables im Log loggen", false))),
             new Section("dayGcLiveIcon.png", "Geocaching Live",
                     "Caches über die offizielle Geocaching-API laden und aktuell halten. Für iOS gibt es keinen "
                             + "API-Schlüssel; abgehakt ist deshalb, was iCachebox über die Seiten der Webseite "

@@ -16,6 +16,10 @@
 			</dict>
 		</dict>
 	</dict>
+	<!-- Taking a photo for a log ("Log schreiben › Bilder › Foto"). Picking one out of the library needs
+	     no permission: PhotosPicker runs outside the app and hands over only what the user chose. -->
+	<key>NSCameraUsageDescription</key>
+	<string>iCacheBox nimmt ein Foto auf, das du an dein Log hängen kannst. Die Kamera läuft nur, solange du sie im Log-Editor geöffnet hast.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>iCacheBox zeigt Entfernung und Richtung zu den Caches, sortiert die Cacheliste nach Entfernung und meldet sich, wenn du dem gewählten Cache nahe kommst – auf Wunsch auch bei gesperrtem Bildschirm.</string>
 	<!-- Approach notification with the screen locked ("Mehr › Einstellungen › Annäherung"): iOS stops the position

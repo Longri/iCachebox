@@ -345,6 +345,27 @@ struct CacheImageDatabaseTests {
         #expect(logs[0].text == "dann so")
     }
 
+    /// A log the user deleted on geocaching.com again has to go here too - `mergeLogs` never deletes.
+    @Test func deletesOneLogWithItsImages() throws {
+        let database = try database()
+        try database.upsert(CacheLog(id: "GL1", cacheCode: "GC1ZE", date: Date(), type: .found,
+                                     finder: "A", text: "weg damit"))
+        try database.upsert(CacheLog(id: "GL2", cacheCode: "GC1ZE", date: Date(), type: .found,
+                                     finder: "B", text: "bleibt"))
+        try database.upsert(CacheImage(id: "i1", cacheCode: "GC1ZE", logID: "GL1", kind: .log,
+                                       url: "http://x/1.jpg", title: "", detail: "",
+                                       fileName: "1.jpg", sortIndex: 0))
+        try database.upsert(CacheImage(id: "i2", cacheCode: "GC1ZE", logID: "GL2", kind: .log,
+                                       url: "http://x/2.jpg", title: "", detail: "",
+                                       fileName: "2.jpg", sortIndex: 0))
+
+        let files = try database.deleteLog(id: "GL1", cacheCode: "GC1ZE")
+
+        #expect(files == ["1.jpg"])                                  // the caller deletes this file
+        #expect(try database.logs(cacheCode: "GC1ZE").map(\.id) == ["GL2"])
+        #expect(try database.images(cacheCode: "GC1ZE", kind: .log).map(\.id) == ["i2"])
+    }
+
     @Test func countsTheImagesOfEveryLog() throws {
         let database = try database()
         try database.upsert(CacheLog(id: "1", cacheCode: "GC1ZE", date: Date(), type: .found,

@@ -32,14 +32,21 @@ public enum GCWebLog {
         /// Spend a favourite point on the cache. Only premium members have any, and c:geo sends the field
         /// only for them - so does this.
         public var usedFavoritePoint: Bool?
+        /// The guids of pictures that are already on geocaching.com (`GCWebLogImage.Uploaded.guid`).
+        ///
+        /// Empty when a log is first posted: a picture is hung on a log that exists, so it cannot be known
+        /// here yet. It matters when a log is edited - leaving it out there would take every picture off
+        /// the log, because the server writes the array as it comes.
+        public var imageGUIDs: [String]
 
         public init(cacheCode: String, type: LogType, date: Date, text: String,
-                    usedFavoritePoint: Bool? = nil) {
+                    usedFavoritePoint: Bool? = nil, imageGUIDs: [String] = []) {
             self.cacheCode = cacheCode
             self.type = type
             self.date = date
             self.text = text
             self.usedFavoritePoint = usedFavoritePoint
+            self.imageGUIDs = imageGUIDs
         }
     }
 
@@ -63,6 +70,19 @@ public enum GCWebLog {
 
     public static func createLogURL(web: URL) -> URL {
         web.appending(path: "/api/live/v1/trpc/web.logs.createGeocacheLog")
+            .appending(queryItems: [URLQueryItem(name: "batch", value: "1")])
+    }
+
+    /// Changing a log that is already there. Same body as the create call, but the reference code is the
+    /// log's own `GL…` instead of the cache's `GC…`.
+    public static func updateLogURL(web: URL) -> URL {
+        web.appending(path: "/api/live/v1/trpc/web.logs.updateGeocacheLog")
+            .appending(queryItems: [URLQueryItem(name: "batch", value: "1")])
+    }
+
+    /// Taking a log off geocaching.com again.
+    public static func deleteLogURL(web: URL) -> URL {
+        web.appending(path: "/api/live/v1/trpc/web.logs.deleteGeocacheLog")
             .appending(queryItems: [URLQueryItem(name: "batch", value: "1")])
     }
 
@@ -137,11 +157,22 @@ public enum GCWebLog {
     /// The body of the create request: the tRPC batch wrapper around one log
     /// (c:geo `TrpcRequestBody` and `buildLogBodyNode`).
     ///
-    /// `images` and `trackables` are sent as empty arrays - the server wants the fields, and this app
-    /// posts neither images nor trackable actions with a log.
+    /// `images` carries the guids of pictures that have already been uploaded - empty on a fresh log,
+    /// because a picture is hung on a log that exists. `trackables` stays empty: this app does not log
+    /// trackables with a cache.
     public static func createLogBody(_ post: Post) throws -> Data {
+        try requestBody(referenceCode: post.cacheCode, post: post)
+    }
+
+    /// The body of the update request. The only difference to the create one is which code goes in front:
+    /// the log's own, not the cache's.
+    public static func updateLogBody(_ post: Post, logReference: String) throws -> Data {
+        try requestBody(referenceCode: logReference, post: post)
+    }
+
+    private static func requestBody(referenceCode: String, post: Post) throws -> Data {
         var body: [String: Any] = [
-            "images": [],
+            "images": post.imageGUIDs,
             "logDate": dateText(post.date),
             "logText": post.text,
             "logType": post.type.gcLogTypeID,
@@ -150,9 +181,35 @@ public enum GCWebLog {
             "geocacheReferenceCode": "",
         ]
         if let favorite = post.usedFavoritePoint { body["usedFavoritePoint"] = favorite }
-        let entry: [String: Any] = ["referenceCode": post.cacheCode, "body": body]
+        let entry: [String: Any] = ["referenceCode": referenceCode, "body": body]
         return try JSONSerialization.data(withJSONObject: ["0": entry],
                                           options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+
+    /// The body of the delete request. geocaching.com wants a reason; the website offers one by default
+    /// and so does this.
+    public static func deleteLogBody(logReference: String, reason: String) throws -> Data {
+        let text = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let entry: [String: Any] = [
+            "referenceCode": logReference,
+            "reasonText": text.isEmpty ? defaultDeleteReason : text,
+        ]
+        return try JSONSerialization.data(withJSONObject: ["0": entry],
+                                          options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+
+    /// What goes in the field when the user gives no reason (c:geo has the same default, in its own words).
+    public static let defaultDeleteReason = "Vom Logschreiber gelöscht."
+
+    /// Whether the server took the delete. It answers with the tRPC wrapper but without a log code, so
+    /// the only thing to check is that it did not complain.
+    public static func deleted(_ data: Data) throws {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else { return }
+        let entries = (json as? [Any]) ?? [json]
+        for entry in entries {
+            guard let entry = entry as? [String: Any], let text = message(in: entry["error"]) else { continue }
+            throw GCWebError.logRefused(text)
+        }
     }
 
     /// The date of the log, as the website writes it: UTC with milliseconds.

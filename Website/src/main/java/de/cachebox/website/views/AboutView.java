@@ -19,7 +19,8 @@ public class AboutView extends Page {
         card("cb-ios.png", "iCachebox für iOS",
                 "In Entwicklung: Als Prototyp laufen die Kartenanzeige mit Mapsforge-Karten und Themes, der "
                         + "Kartendownload, der GPX-Import mit mehreren Listen, die Cacheliste und die Cache-Details. "
-                        + "Log-Entwürfe sind im Aufbau. Noch nicht im App Store.",
+                        + "Logs schreibst du als Entwurf und lädst sie samt Bildern hoch. Noch nicht im "
+                        + "App Store.",
                 link("iCachebox auf GitHub", MainLayout.GITHUB_URL));
         card("cb.png", "Cachebox für Android",
                 "Das Original auf Basis von libGDX, erhältlich im Play Store.",

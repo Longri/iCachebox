@@ -16,8 +16,8 @@ public final class DraftDatabase {
     let clock: SyncClock
 
     /// Schema version in `PRAGMA user_version`. 1: first schema; 2: uuid, stamp and gravestone, so that a
-    /// draft is the same draft on every device.
-    static let schemaVersion = 2
+    /// draft is the same draft on every device; 3: the pictures that go with a log.
+    static let schemaVersion = 3
 
     public init(url: URL, clock: SyncClock? = nil) throws {
         self.url = url
@@ -44,6 +44,7 @@ public final class DraftDatabase {
             let fill = try db.prepare("UPDATE drafts SET uuid = ?, stamp = ? WHERE id = ?")
             for id in old { try fill.run([UUID().uuidString, clock.now().text, id]) }
             try db.execute("CREATE UNIQUE INDEX IF NOT EXISTS drafts_uuid ON drafts(uuid);")
+            try db.execute(Self.createImageSchema)
             try db.execute("PRAGMA user_version = \(Self.schemaVersion);")
         }
     }
@@ -75,6 +76,22 @@ public final class DraftDatabase {
         );
         CREATE INDEX IF NOT EXISTS drafts_cache ON drafts(cache_code);
         CREATE INDEX IF NOT EXISTS drafts_date ON drafts(date);
+        """
+
+    /// The pictures of a log, kept by the draft's uuid rather than its row id: the file folder is named
+    /// after the uuid too, so the two never drift apart.
+    private static let createImageSchema = """
+        CREATE TABLE IF NOT EXISTS draft_images (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            draft_uuid TEXT NOT NULL,
+            file_name TEXT NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '',
+            guid TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            sort_index INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS draft_images_draft ON draft_images(draft_uuid);
         """
 
     private static let columns = """
@@ -241,5 +258,90 @@ public final class DraftDatabase {
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
         let text = draft.text.replacingOccurrences(of: "\"", with: "\"\"")
         return "\(draft.cacheCode),\(formatter.string(from: draft.date)),\(draft.type.fieldNoteName),\"\(text)\""
+    }
+}
+
+// MARK: - The pictures of a log
+
+extension DraftDatabase {
+    private static let imageColumns = "id, draft_uuid, file_name, name, detail, guid, url, sort_index"
+
+    private static func image(_ r: SQLiteConnection.Row) -> LogDraftImage {
+        LogDraftImage(id: Int64(r.int(0)), draftUUID: r.string(1), fileName: r.string(2), name: r.string(3),
+                      detail: r.string(4), guid: r.string(5), url: r.string(6), sortIndex: r.int(7))
+    }
+
+    /// The pictures of one draft, in the order the user put them in.
+    public func images(of draftUUID: String) throws -> [LogDraftImage] {
+        guard !draftUUID.isEmpty else { return [] }
+        return try db.prepare("""
+            SELECT \(Self.imageColumns) FROM draft_images WHERE draft_uuid = ?
+            ORDER BY sort_index, id
+            """).rows([draftUUID], Self.image)
+    }
+
+    /// How many pictures each draft has, by draft uuid - one query for the whole list.
+    public func imageCounts() throws -> [String: Int] {
+        let rows = try db.prepare("SELECT draft_uuid, COUNT(*) FROM draft_images GROUP BY draft_uuid")
+            .rows { ($0.string(0), $0.int(1)) }
+        return Dictionary(uniqueKeysWithValues: rows)
+    }
+
+    /// Every picture that is waiting to go out, for the whole upload run.
+    public func pendingImages() throws -> [LogDraftImage] {
+        try db.prepare("""
+            SELECT \(Self.imageColumns) FROM draft_images WHERE guid = '' ORDER BY draft_uuid, sort_index, id
+            """).rows([], Self.image)
+    }
+
+    @discardableResult
+    public func save(_ image: LogDraftImage) throws -> LogDraftImage {
+        var image = image
+        if image.id == 0 {
+            if image.sortIndex == 0 {
+                image.sortIndex = try db.prepare("""
+                    SELECT COALESCE(MAX(sort_index), -1) + 1 FROM draft_images WHERE draft_uuid = ?
+                    """).first([image.draftUUID]) { $0.int(0) } ?? 0
+            }
+            try db.prepare("""
+                INSERT INTO draft_images (draft_uuid, file_name, name, detail, guid, url, sort_index)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """).run([image.draftUUID, image.fileName, image.name, image.detail, image.guid, image.url,
+                          image.sortIndex])
+            image.id = try db.prepare("SELECT last_insert_rowid()").first { Int64($0.int(0)) } ?? 0
+        } else {
+            try db.prepare("""
+                UPDATE draft_images SET draft_uuid = ?, file_name = ?, name = ?, detail = ?, guid = ?,
+                                        url = ?, sort_index = ? WHERE id = ?
+                """).run([image.draftUUID, image.fileName, image.name, image.detail, image.guid, image.url,
+                          image.sortIndex, image.id])
+        }
+        return image
+    }
+
+    /// Notes that geocaching.com has taken the picture.
+    public func setUploaded(imageID: Int64, guid: String, url: String) throws {
+        try db.prepare("UPDATE draft_images SET guid = ?, url = ? WHERE id = ?").run([guid, url, imageID])
+    }
+
+    /// Removes the row. The file itself is the caller's business (`LogImageStore.delete`) - the database
+    /// knows nothing about the folder.
+    public func deleteImage(id: Int64) throws {
+        try db.prepare("DELETE FROM draft_images WHERE id = ?").run([id])
+    }
+
+    public func deleteImages(of draftUUID: String) throws {
+        try db.prepare("DELETE FROM draft_images WHERE draft_uuid = ?").run([draftUUID])
+    }
+
+    /// Puts the pictures of a draft in this order.
+    public func reorderImages(_ images: [LogDraftImage]) throws {
+        let statement = try db.prepare("UPDATE draft_images SET sort_index = ? WHERE id = ?")
+        for (index, image) in images.enumerated() { try statement.run([index, image.id]) }
+    }
+
+    /// The uuids of every draft that is still there - what `LogImageStore.purge` needs.
+    public func allDraftUUIDs() throws -> Set<String> {
+        Set(try db.prepare("SELECT uuid FROM drafts WHERE uuid IS NOT NULL").rows { $0.string(0) })
     }
 }

@@ -31,8 +31,10 @@ struct LogEditor: View {
     let save: (LogDraft, LogSaveMode) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var state
     @State private var draft: LogDraft
     @State private var date: Date
+    @State private var images: [LogDraftImage] = []
     @FocusState private var textFocused: Bool
 
     init(request: LogDraftEditRequest, canPost: Bool, canUseFavoritePoint: Bool,
@@ -60,6 +62,8 @@ struct LogEditor: View {
                     if draft.type.countsAsFound { findNumberRow }
                     if canUseFavoritePoint { favoriteRow }
                     textEditor
+                    LogEditorImages(draftUUID: draft.uuid, logReference: draft.logReference,
+                                    images: $images) { await loadImages() }
                 }
                 .padding(12)
             }
@@ -68,6 +72,11 @@ struct LogEditor: View {
         }
         .background(Color.cacheboxActivity)
         .environment(\.colorScheme, .light)      // Cachebox day skin
+        .task { await loadImages() }
+    }
+
+    private func loadImages() async {
+        images = await state.drafts.images(of: draft.uuid)
     }
 
     /// Title bar like a Cachebox dialog (`dialog-title`).
@@ -181,6 +190,10 @@ struct LogEditor: View {
         }
     }
 
+    /// How many pictures still have to go to geocaching.com. One that is already there (it carries its
+    /// guid) is not counted, so a second upload does not promise to send it again.
+    private var waitingImages: Int { images.filter { !$0.isUploaded }.count }
+
     /// Cachebox: OK, GCLog, GCDraft, Abbruch - here without GCDraft (see the type comment).
     private var buttons: some View {
         VStack(spacing: 8) {
@@ -189,7 +202,9 @@ struct LogEditor: View {
                     save(draft, .keep)
                     dismiss()
                 }
-                button("Hochladen", isEnabled: hasText && canPost) {
+                button(waitingImages == 0 ? "Hochladen"
+                       : "Hochladen (+\(waitingImages) Bild\(waitingImages == 1 ? "" : "er"))",
+                       isEnabled: hasText && canPost) {
                     save(draft, .post)
                     dismiss()
                 }

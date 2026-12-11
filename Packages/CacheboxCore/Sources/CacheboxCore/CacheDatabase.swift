@@ -518,6 +518,21 @@ public final class CacheDatabase {
         }
     }
 
+    /// Takes one log and its pictures out of the list, and answers with the files of those pictures so the
+    /// caller can delete them. Used when the user deletes a log of their own on geocaching.com again - the
+    /// merge above never deletes anything, so without this the log would stand here for ever.
+    @discardableResult
+    public func deleteLog(id: String, cacheCode: String) throws -> [String] {
+        try db.transaction {
+            let files = try db.prepare("SELECT file_name FROM images WHERE cache_code = ? AND log_id = ?")
+                .rows([cacheCode, id]) { $0.optionalString(0) }
+                .compactMap { $0 }
+            try db.prepare("DELETE FROM images WHERE cache_code = ? AND log_id = ?").run([cacheCode, id])
+            try db.prepare("DELETE FROM logs WHERE id = ? AND cache_code = ?").run([id, cacheCode])
+            return files
+        }
+    }
+
     /// Notes that an image lies in the cache's image folder (or, with `nil`, that it does not any more).
     public func setImageFile(_ fileName: String?, id: String, cacheCode: String) throws {
         try db.prepare("UPDATE images SET file_name = ? WHERE cache_code = ? AND id = ?")

@@ -14,6 +14,8 @@ final class LogDraftModel {
 
     /// All drafts, newest first.
     private(set) var drafts: [LogDraft] = []
+    /// How many pictures each draft has, by draft uuid - read once with the list, not row by row.
+    private(set) var imageCounts: [String: Int] = [:]
     private(set) var isLoading = false
     /// The upload that is running (Cachebox shows a `ProgressDialog` with the cache name).
     private(set) var upload: UploadProgress?
@@ -34,12 +36,28 @@ final class LogDraftModel {
         var done: Int
         var total: Int
         var cacheName: String
+        /// What is going on right now, when it is not simply the next log ("Bild 2 von 3").
+        var detail: String = ""
         var isCancelled = false
 
-        var text: String { "\(done + 1) von \(total): \(cacheName)" }
+        var text: String {
+            detail.isEmpty ? "\(done + 1) von \(total): \(cacheName)" : "\(cacheName): \(detail)"
+        }
     }
 
     @ObservationIgnored private var cancelUpload = false
+
+    /// Whether the user has asked the run to stop (the picture upload asks between pictures).
+    var cancelled: Bool { cancelUpload }
+
+    /// What the progress row shows. The picture upload lives in `LogDraftImages.swift` and reports here.
+    func setProgress(_ progress: UploadProgress?) { upload = progress }
+
+    /// Sets the picture count of one draft (the list reads them all at once; the editor keeps the badge of
+    /// the draft it is working on right).
+    func setImageCount(_ count: Int, of draftUUID: String) {
+        if count > 0 { imageCounts[draftUUID] = count } else { imageCounts.removeValue(forKey: draftUUID) }
+    }
 
     init() {
         foundCount = UserDefaults.standard.integer(forKey: Key.foundCount)
@@ -54,11 +72,12 @@ final class LogDraftModel {
         isLoading = true
         defer { isLoading = false }
         drafts = await Self.read { try $0.drafts() } ?? []
+        imageCounts = await Self.read { try $0.imageCounts() } ?? [:]
     }
 
     /// Runs `body` on a draft database of its own, off the main actor.
     @discardableResult
-    private nonisolated static func read<T: Sendable>(_ body: @Sendable @escaping (DraftDatabase) throws -> T)
+    nonisolated static func read<T: Sendable>(_ body: @Sendable @escaping (DraftDatabase) throws -> T)
         async -> T? {
         await Task.detached(priority: .userInitiated) { () -> T? in
             guard let database = try? DraftDatabase(url: Self.url) else { return nil }
@@ -120,7 +139,10 @@ final class LogDraftModel {
         errorMessage = nil
         do {
             let posted = try await post(draft, account: account)
-            message = "Log für \(draft.cacheCode) hochgeladen."
+            message = "Log für \(draft.cacheCode) hochgeladen." + Self.imageNote(lastImageResult)
+            if !lastImageResult.failed.isEmpty {
+                errorMessage = lastImageResult.failed.joined(separator: "\n")
+            }
             await load()
             return posted
         } catch {
@@ -142,11 +164,14 @@ final class LogDraftModel {
         cancelUpload = false
         var posted: [LogDraft] = []
         var failed: [String] = []
+        var pictures = 0
         for (index, draft) in waiting.enumerated() {
             if cancelUpload { break }
             upload = UploadProgress(done: index, total: waiting.count, cacheName: draft.cacheName)
             do {
                 posted.append(try await post(draft, account: account))
+                pictures += lastImageResult.sent
+                failed += lastImageResult.failed.map { "\(draft.cacheCode) (Bild): \($0)" }
             } catch {
                 failed.append("\(draft.cacheCode): \(error.localizedDescription)")
                 account.handle(error)
@@ -158,6 +183,7 @@ final class LogDraftModel {
         upload = nil
         var parts: [String] = []
         if !posted.isEmpty { parts.append("\(posted.count) Log\(posted.count == 1 ? "" : "s") hochgeladen") }
+        if pictures > 0 { parts.append("\(pictures) Bild\(pictures == 1 ? "" : "er")") }
         if !failed.isEmpty { parts.append("\(failed.count) nicht angenommen") }
         if cancelUpload { parts.append("abgebrochen") }
         // Nothing got through: the red banner says what went wrong, a green one beside it would only confuse.
@@ -173,7 +199,7 @@ final class LogDraftModel {
     }
 
     /// Whether the rest of the run would fail too.
-    private static func stopsTheRun(_ error: GCWebError) -> Bool {
+    static func stopsTheRun(_ error: GCWebError) -> Bool {
         if error.isSessionExpired { return true }
         switch error {
         case .forbidden, .notEnabled, .notSignedIn, .rateLimited: return true
@@ -186,10 +212,19 @@ final class LogDraftModel {
     /// log entry into its database too).
     private func post(_ draft: LogDraft, account: GeocachingWebAccount) async throws -> LogDraft {
         try account.check()
-        let uploaded = try await account.provider.upload(draft, isPremiumMember: account.isPremiumMember)
+        // Changing a posted log writes the picture list as it comes, so the ones that are already on the
+        // log have to be named again - leaving them out would take them off.
+        let known = draft.logReference.hasPrefix("GL")
+            ? await images(of: draft.uuid).filter(\.isUploaded).map(\.guid) : []
+        let uploaded = try await account.provider.upload(draft, isPremiumMember: account.isPremiumMember,
+                                                         imageGUIDs: known)
         let finder = account.username ?? ""
         let foundNumber = draft.foundNumber
         await Self.read { try $0.setUploaded(true, id: uploaded.id, reference: uploaded.logReference) }
+        // The pictures only now: they are hung on the log's own code, which did not exist a moment ago.
+        let pictures = await uploadImages(of: uploaded, account: account)
+        lastImageResult = pictures
+        let images = Self.cacheImages(for: uploaded, images: await images(of: uploaded.uuid))
         if let list = listURL(of: draft) {
             let log = CacheLog(id: uploaded.logReference, cacheCode: uploaded.cacheCode, date: uploaded.date,
                                type: uploaded.type, finder: finder, text: uploaded.text,
@@ -198,13 +233,42 @@ final class LogDraftModel {
             await Task.detached(priority: .utility) {
                 guard let database = try? CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL) else { return }
                 try? database.mergeLogs([log])
+                for image in images { try? database.upsert(image) }
             }.value
         }
         return uploaded
     }
 
+    /// What the pictures of the last posted log did, so the banner can say it.
+    @ObservationIgnored private(set) var lastImageResult: (sent: Int, failed: [String]) = (0, [])
+
+    /// What the banner adds about the pictures of one log.
+    static func imageNote(_ result: (sent: Int, failed: [String])) -> String {
+        guard result.sent > 0 || !result.failed.isEmpty else { return "" }
+        var parts: [String] = []
+        if result.sent > 0 { parts.append("\(result.sent) Bild\(result.sent == 1 ? "" : "er")") }
+        if !result.failed.isEmpty {
+            parts.append("\(result.failed.count) Bild\(result.failed.count == 1 ? "" : "er") nicht")
+        }
+        return " (" + parts.joined(separator: ", ") + ")"
+    }
+
     /// The list file the draft's cache was in, if it is still there.
-    private func listURL(of draft: LogDraft) -> URL? {
+    /// Takes a log that was deleted on geocaching.com out of the list as well, with its pictures, so that
+    /// the cache does not go on showing a log that is not there any more.
+    func removeFromList(_ draft: LogDraft) async {
+        guard let list = listURL(of: draft), !draft.logReference.isEmpty else { return }
+        let code = draft.cacheCode
+        let reference = draft.logReference
+        await Task.detached(priority: .utility) {
+            guard let database = try? CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL),
+                  let files = try? database.deleteLog(id: reference, cacheCode: code) else { return }
+            let store = CacheImageStore.documents()
+            for file in files { store.delete(fileName: file, cacheCode: code) }
+        }.value
+    }
+
+    func listURL(of draft: LogDraft) -> URL? {
         guard !draft.listName.isEmpty else { return nil }
         let url = CacheListStore(folder: CacheListModel.folder).url(of: draft.listName)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil

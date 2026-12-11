@@ -62,8 +62,11 @@ extension AppState {
     /// A fresh draft for the selected cache, with the find number counted up as Cachebox does.
     private func buildDraft(type: LogType) -> LogDraft? {
         guard let cache = selectedCache else { return nil }
+        // The identity is handed out here, not when the draft is first written: pictures are kept in a
+        // folder named after it, and the user may add one before pressing "Speichern".
         var draft = LogDraft(cacheCode: cache.code, cacheName: cache.name, cacheType: cache.type,
-                             listName: lists.currentName ?? "", date: Date(), type: type)
+                             listName: lists.currentName ?? "", date: Date(), type: type,
+                             uuid: UUID().uuidString)
         if type.countsAsFound {
             // Cachebox: a cache that is not found yet raises the find count by one
             draft.foundNumber = cache.isFound ? drafts.foundCount : drafts.foundCount + 1
@@ -144,6 +147,34 @@ extension AppState {
             refreshSelection()
         }
         await drafts.delete(draft)
+        // the pictures go with it; what is already on geocaching.com stays there, the log does too
+        await drafts.purgeImageFolders()
+    }
+
+    /// Takes a posted log off geocaching.com again (c:geo `deleteLog`; Cachebox cannot do it at all).
+    ///
+    /// The draft itself stays, marked as waiting again, so that the user can correct it and send it anew.
+    func deletePostedLog(_ draft: LogDraft, reason: String = "") async {
+        guard web.isEnabled, web.isSignedIn else {
+            drafts.errorMessage = "Nicht bei geocaching.com angemeldet (Mehr › Geocaching-Konto)."
+            return
+        }
+        guard draft.logURL != nil else { return }
+        do {
+            try await web.provider.deleteLog(draft.logReference, reason: reason)
+            var back = draft
+            back.isUploaded = false
+            back.uploadedAt = nil
+            back.logReference = ""
+            await drafts.save(back)
+            await drafts.forgetUploadedImages(of: draft)
+            await drafts.removeFromList(draft)      // the cache must not go on showing it
+            drafts.message = "Das Log wurde auf geocaching.com gelöscht."
+            waypointRevision += 1
+        } catch {
+            web.handle(error)
+            drafts.errorMessage = error.localizedDescription
+        }
     }
 
     /// Cachebox `selectCacheFromDraft`: shows the cache of a draft, if its list is still the open one.

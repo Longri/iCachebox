@@ -178,3 +178,144 @@ import Testing
         try? FileManager.default.removeItem(at: file)
     }
 }
+
+// MARK: - The pictures of a log
+
+@Suite struct LogDraftImageTests {
+    private func database() throws -> (DraftDatabase, URL) {
+        let url = URL.temporaryDirectory.appending(path: "drafts-\(UUID().uuidString).db3")
+        return (try DraftDatabase(url: url), url)
+    }
+
+    private func store() -> LogImageStore {
+        LogImageStore(root: URL.temporaryDirectory.appending(path: "logimages-\(UUID().uuidString)"))
+    }
+
+    @Test func picturesAreKeptByDraftAndInOrder() throws {
+        let (db, url) = try database()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let draft = try db.save(LogDraft(cacheCode: "GC1", text: "Gefunden"))
+        let other = try db.save(LogDraft(cacheCode: "GC2", text: "Auch gefunden"))
+
+        let first = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "a.jpg", name: "Erstes"))
+        let second = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "b.jpg", name: "Zweites"))
+        _ = try db.save(LogDraftImage(draftUUID: other.uuid, fileName: "c.jpg"))
+
+        // a new picture goes behind the ones that are there
+        #expect(first.sortIndex == 0)
+        #expect(second.sortIndex == 1)
+        #expect(try db.images(of: draft.uuid).map(\.name) == ["Erstes", "Zweites"])
+        #expect(try db.images(of: other.uuid).count == 1)
+        #expect(try db.imageCounts()[draft.uuid] == 2)
+        // a draft with no uuid asks nothing of the database
+        #expect(try db.images(of: "").isEmpty)
+    }
+
+    @Test func reorderingPutsThemInTheGivenOrder() throws {
+        let (db, url) = try database()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let draft = try db.save(LogDraft(cacheCode: "GC1", text: "x"))
+        let a = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "a.jpg", name: "A"))
+        let b = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "b.jpg", name: "B"))
+        let c = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "c.jpg", name: "C"))
+
+        try db.reorderImages([c, a, b])
+        #expect(try db.images(of: draft.uuid).map(\.name) == ["C", "A", "B"])
+    }
+
+    @Test func onlyThePicturesThatHaveNotGoneOutAreWaiting() throws {
+        let (db, url) = try database()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let draft = try db.save(LogDraft(cacheCode: "GC1", text: "x"))
+        let sent = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "a.jpg"))
+        _ = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "b.jpg"))
+
+        try db.setUploaded(imageID: sent.id, guid: "g-1", url: "https://img.geocaching.com/g-1.jpg")
+        let again = try #require(try db.images(of: draft.uuid).first { $0.id == sent.id })
+        #expect(again.isUploaded)
+        #expect(again.guid == "g-1")
+        #expect(try db.pendingImages().map(\.fileName) == ["b.jpg"])
+    }
+
+    @Test func deletingTakesTheRowAndNothingElse() throws {
+        let (db, url) = try database()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let draft = try db.save(LogDraft(cacheCode: "GC1", text: "x"))
+        let a = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "a.jpg"))
+        _ = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "b.jpg"))
+
+        try db.deleteImage(id: a.id)
+        #expect(try db.images(of: draft.uuid).map(\.fileName) == ["b.jpg"])
+        try db.deleteImages(of: draft.uuid)
+        #expect(try db.images(of: draft.uuid).isEmpty)
+    }
+
+    @Test func aDatabaseOfTheOlderSchemaGetsThePictureTable() throws {
+        let url = URL.temporaryDirectory.appending(path: "drafts-\(UUID().uuidString).db3")
+        defer { try? FileManager.default.removeItem(at: url) }
+        // the way an older install looks: drafts are there, the picture table is not
+        let old = try SQLiteConnection(url: url)
+        try old.execute("""
+            CREATE TABLE drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, cache_code TEXT NOT NULL,
+                cache_name TEXT NOT NULL DEFAULT '', cache_type TEXT NOT NULL DEFAULT 'other',
+                list_name TEXT NOT NULL DEFAULT '', date REAL NOT NULL, type TEXT NOT NULL,
+                text TEXT NOT NULL DEFAULT '', found_number INTEGER NOT NULL DEFAULT 0,
+                favorite_point INTEGER NOT NULL DEFAULT 0, uploaded INTEGER NOT NULL DEFAULT 0,
+                uploaded_at REAL, log_reference TEXT NOT NULL DEFAULT '');
+            INSERT INTO drafts (cache_code, date, type, text) VALUES ('GC1', 0, 'found', 'Alt');
+            PRAGMA user_version = 1;
+            """)
+
+        let db = try DraftDatabase(url: url)
+        let draft = try #require(try db.drafts().first)
+        #expect(draft.text == "Alt")
+        #expect(!draft.uuid.isEmpty)                       // schema 2 gave it an identity
+        let image = try db.save(LogDraftImage(draftUUID: draft.uuid, fileName: "a.jpg"))
+        #expect(image.id > 0)                              // schema 3 gave it the picture table
+        #expect(try db.images(of: draft.uuid).count == 1)
+    }
+
+    // MARK: - Where the files lie
+
+    @Test func aPictureGetsAFreshNameAndItsOwnFolder() throws {
+        let store = store()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0x01, 0x02])
+
+        let first = try store.save(bytes, for: "draft-1")
+        let second = try store.save(bytes, for: "draft-1")
+        #expect(first != second)                            // same bytes, two pictures
+        #expect(first.hasSuffix(".jpg"))
+
+        let image = LogDraftImage(draftUUID: "draft-1", fileName: first)
+        #expect(store.exists(image))
+        #expect(try store.data(of: image) == bytes)
+        #expect(store.fileURL(image).deletingLastPathComponent().lastPathComponent == "draft-1")
+
+        store.delete(image)
+        #expect(!store.exists(image))
+    }
+
+    @Test func aDraftNameCannotReachOutOfTheFolder() throws {
+        let store = store()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        let name = try store.save(Data([1, 2, 3]), for: "../../escape")
+        let image = LogDraftImage(draftUUID: "../../escape", fileName: name)
+        #expect(store.fileURL(image).path.contains("escape"))
+        #expect(!store.fileURL(image).path.contains(".."))
+        #expect(store.exists(image))
+    }
+
+    @Test func purgingKeepsTheFoldersOfTheDraftsThatAreStillThere() throws {
+        let store = store()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        _ = try store.save(Data([1]), for: "keep")
+        let goneName = try store.save(Data([2]), for: "gone")
+
+        store.purge(keeping: ["keep"])
+        #expect(store.exists(LogDraftImage(draftUUID: "keep", fileName: "x")) == false)  // name differs
+        #expect(FileManager.default.fileExists(atPath: store.folder(for: "keep").path))
+        #expect(!FileManager.default.fileExists(atPath: store.folder(for: "gone").path))
+        #expect(!store.exists(LogDraftImage(draftUUID: "gone", fileName: goneName)))
+    }
+}
