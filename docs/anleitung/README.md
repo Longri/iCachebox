@@ -301,9 +301,8 @@ wischen für die Notiz).
 Unter **Sonstiges › Geocaching-Konto** richtest du die Verbindung zu geocaching.com ein. Sie ist die
 Voraussetzung für die Pocket Queries (siehe „Caches importieren“) und für die Logs und Bilder.
 
-Lies den Hinweis, bevor du den Schalter **Zugriff auf geocaching.com** umlegst. Geocaching HQ hat iCacheBox
-keinen Schlüssel für die offizielle Schnittstelle gegeben; Pocket Queries, Logs und Bilder kommen deshalb von
-denselben Seiten, die die Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den
+Lies den Hinweis, bevor du den Schalter **Zugriff auf geocaching.com** umlegst. Pocket Queries, Logs und
+Bilder kommen von denselben Seiten, die die Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und von den
 Nutzungsbedingungen nicht gedeckt – im schlimmsten Fall sperrt Groundspeak dein Konto. Entscheiden sollst du
 das, nicht die App: Der Schalter ist aus, solange du ihn nicht umlegst, und von allein lädt iCacheBox nie
 etwas. Derselbe Schalter steht auch in **Sonstiges › Einstellungen › geocaching.com**.
@@ -312,9 +311,6 @@ Danach meldest du dich an. **Bei geocaching.com anmelden** öffnet die Anmeldese
 Fenster. Dein Passwort tippst du dort auf der Seite selbst ein; iCacheBox fragt nicht danach und speichert es
 auch nicht. Übernommen wird nur das Sitzungs-Cookie, und das liegt im Schlüsselbund des iPhones. **Abmelden**
 wirft es wieder weg.
-
-Unter **Offizielle Schnittstelle** steht, warum es den API-Schlüssel nicht gibt. Der Anmeldeweg dafür ist
-fertig eingebaut; sollte Geocaching HQ einen Schlüssel vergeben, steht er dort zur Verfügung.
 
 ### Logs und Bilder von geocaching.com laden
 
@@ -385,8 +381,8 @@ Während es läuft, zeigt ein Balken „97 von 301“, den Cache, der gerade geh
 Zeit. **Abbruch** hält an – was bis dahin geholt wurde, ist schon gespeichert. Am Ende steht eine Zeile wie
 „301 Caches geladen, 46 geändert“.
 
-Ein Hinweis zur Geduld: Ohne API-Schlüssel gibt es keine Sammelabfrage, jeder Cache ist eine eigene Anfrage
-an geocaching.com. Darum lässt iCacheBox zwischen zwei Anfragen eine Pause, rechne also mit etwa einer
+Ein Hinweis zur Geduld: geocaching.com hat dafür keine Sammelabfrage, jeder Cache ist eine eigene
+Anfrage. Darum lässt iCacheBox zwischen zwei Anfragen eine Pause, rechne also mit etwa einer
 Sekunde pro Cache. Für eine 300er-Liste sind das ein paar Minuten – lass das lieber zu Hause im WLAN laufen
 als unterwegs, und aktualisiere unterwegs nur das, was du wirklich brauchst (zum Beispiel mit der Suche oder
 einem Filter auf „Angezeigte“ eingegrenzt).
@@ -840,7 +836,7 @@ wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur 
 - **Erweitert**: dazu **Projektion** und **Vom GPS**, „WP vom Kartenmittelpunkt“,
   die Theme-Auswahl, „Koordinaten kopieren“, „Im Browser öffnen“, „Caches löschen“ und „Aus der Liste löschen“.
 - **Expert**: alles, auch **Stil** und **Overlays** der Themes und die Einträge, die noch nicht gebaut sind
-  (Solver, Aktualisieren über die API, Foto, Video, Sprachnotiz).
+  (Solver, Foto, Video, Sprachnotiz).
 
 Die Einstellung blendet nur Menüeinträge ein und aus; an den Daten ändert sie nichts. In Cachebox gibt es dafür
 versteckte Schalter, die bestimmen, welche Einstellungen der Dialog zeigt.
@@ -914,11 +910,7 @@ keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an d
 
 ## Noch nicht enthalten
 
-Im Vergleich zu Cachebox für Android fehlen noch: die Geocaching-API selbst (Caches um einen Punkt herum,
-Pocket Queries sowie Beschreibung, Hinweis, Wegpunkte, Logs und Bilder einzelner Caches holt iCacheBox
-stattdessen über die Webseite – siehe „Caches um einen Punkt herunterladen“ und „Logs und Bilder von
-geocaching.com laden“; eine ganze Liste auf einmal aktualisieren geht damit noch nicht, und ob ein Cache
-inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP,
+Im Vergleich zu Cachebox für Android fehlen noch: die kleine Karte im Kompass, die Kartenmodi WP,
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
 fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Solver,
 Tracks, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den

@@ -6,8 +6,8 @@ import SwiftUI
 /// Two ways in, and only one of them works today:
 /// * the website itself - the user signs in on geocaching.com's own page, iCacheBox keeps the session
 ///   cookie and uses it for pocket queries, logs and images;
-/// * the official API, which needs a key from Geocaching HQ. There is none for iOS, so that part only says
-///   so instead of offering a dead button.
+/// * the official API, which needs a key from Geocaching HQ. There is none for iOS, so that section is not
+///   shown at all - `isConfigured` is false and the view has nothing to say about it.
 struct AccountView: View {
     @Environment(AppState.self) private var state
 
@@ -30,8 +30,13 @@ struct AccountView: View {
             if web.isEnabled {
                 webAccount
             }
-            CacheboxDivider().cacheboxListDivider()
-            apiSection
+            // Without a key from Geocaching HQ the official interface is nothing the user can act on, so
+            // the section stays out of the view entirely instead of explaining a door that stays shut.
+            // The code behind it is untouched and shows up again the moment a key is there.
+            if state.account.isConfigured {
+                CacheboxDivider().cacheboxListDivider()
+                apiSection
+            }
         }
         .cacheboxPage()
         .navigationTitle("Geocaching-Konto")
@@ -40,7 +45,15 @@ struct AccountView: View {
                 Task { await state.web.finishSignIn(cookie: cookie) }
             }
         }
-        .refreshable { await state.account.refreshUser() }
+        .refreshable {
+            // Without a key the official account has nothing to refresh, and the pull would do nothing at
+            // all; then it re-reads the website session instead.
+            if state.account.isConfigured {
+                await state.account.refreshUser()
+            } else {
+                await state.web.restore()
+            }
+        }
     }
 
     // MARK: - The website

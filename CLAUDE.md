@@ -265,7 +265,9 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
   - Geocaching-Konto: `GeocachingAccount.swift` (Anmeldung über `ASWebAuthenticationSession` statt Cachebox'
     WebView, Zustand für die Ansichten, `AccountError`), `GeocachingKeys.swift` (liest Schlüssel und Secret aus
     `GeocachingKeys.plist` im Bundle, sonst aus der Info.plist; Vorlage `GeocachingKeys-Beispiel.plist`, die
-    echte Datei steht in `.gitignore`), `AccountView.swift` (Mehr › Geocaching-Konto, `SignInButton`);
+    echte Datei steht in `.gitignore`), `AccountView.swift` (Mehr › Geocaching-Konto, `SignInButton`; der Abschnitt
+    „Offizielle Schnittstelle" steht nur da, wenn `GeocachingAccount.isConfigured`, also ein Schlüssel
+    hinterlegt ist);
     Rückleitung `icachebox://oauth` als `CFBundleURLTypes` in `iCacheBox-Info.plist`
   - Pocket Queries: `PocketQueryView.swift` (Mehr › Pocket Queries und als Fenster aus `ImportView`;
     `PocketQueryModel` holt die Liste und lädt eine Query, `AppState.lists.importFiles(…, removeAfterImport: true)`
@@ -1346,6 +1348,38 @@ Nicht geprüft: **das echte geocaching.com – es wurde nicht angefasst und kein
 Endpunkte sind also nur gegen den Testserver und gegen c:geos Quelltext belegt; „TB suchen" nur in den
 Tests, nicht im Simulator; ein Trackable, das jemand anderem gehört; abgelehnte Logs am echten Dienst;
 sehr große Inventare; iPad, VoiceOver, echtes Gerät.
+
+Alles zur offiziellen Schnittstelle aus der Oberfläche genommen (seit 12.12.2026, Wunsch des Nutzers; der
+Code bleibt vollständig stehen): Solange kein Schlüssel hinterlegt ist (`GeocachingAccount.isConfigured`
+= false), zeigt die App nichts mehr davon. Mehr › Geocaching-Konto endet nach der Anmeldung über die
+Webseite – der Abschnitt „Offizielle Schnittstelle" samt Trennlinie wird gar nicht mehr gebaut; vorher stand
+dort „Kein API-Schlüssel" und ein Absatz, der erklärte, warum es keinen gibt. Die Texte in Mehr ›
+Einstellungen › geocaching.com und im Dialog „Liste aktualisieren" nennen den fehlenden Schlüssel nicht mehr
+als Grund, sondern sagen nur noch, woher die Daten kommen („Pocket Queries, Logs und Bilder kommen von
+denselben Seiten, die die Webseite selbst benutzt …") bzw. dass geocaching.com dafür keine Sammelabfrage hat.
+Die Willkommensseite hielt sich schon vorher daran (`if state.account.isConfigured` um den `SignInButton`).
+Dabei hat das Herunterziehen auf der Kontoseite etwas zu tun bekommen: ohne Schlüssel liest es die Sitzung
+der Webseite neu, statt `refreshUser()` zu rufen, das ohne Authenticator sofort zurückkommt. Nichts ist
+gelöscht – OAuth-Fluss mit PKCE, `GeocachingAuthenticator`, `GeocachingAPI`, `SignInButton` und der Abschnitt
+selbst stehen unverändert da. Geprüft im Simulator ohne Schlüssel (Kontoseite endet nach „Abmelden löscht die
+Sitzung nur auf diesem Gerät.", Einstellungen und Listen-Dialog ohne das Wort Schlüssel) und einmal mit einem
+erfundenen Schlüssel in `GeocachingKeys.plist`: der Abschnitt ist wieder da und zeigt „Mit Geocaching.com
+anmelden". Der Knopf wurde **nicht** angetippt – es ging keine Anfrage an geocaching.com hinaus, und die
+Plist ist danach wieder gelöscht worden. Dabei gefunden und behoben: Die Karte fragte nur das
+offizielle Konto, wer der Nutzer ist (`ContentView.markers`) – ohne Schlüssel also nie jemanden, und kein
+Cache wurde je als eigener gezeichnet. Sie fällt jetzt auf die Anmeldung über die Webseite zurück, wie
+`MoreView.accountStatus` es schon tat; im Simulator nachgesehen, dass der Cache der angemeldeten „Testerin"
+den Stern bekommt (`mapIconName(isOwn:)`) statt seines Typ-Symbols. Nicht geprüft: echtes Gerät, iPad,
+VoiceOver, und wie die Seite mit einem echten, von HQ angenommenen Schlüssel aussieht (es gibt keinen).
+Anleitung nachgezogen: der Absatz „Unter **Offizielle Schnittstelle** steht, warum es den API-Schlüssel nicht
+gibt" ist weg, die drei anderen Stellen nennen den Schlüssel nicht mehr, und beide Screenshots
+(`geocaching-konto.png`, `einstellungen-geocaching.png`) sind neu aufgenommen – der alte zeigte noch „Logs
+und Bilder laden" statt „Pocket Queries, Logs und Bilder". Dabei zwei veraltete Stellen berichtigt:
+„Aktualisieren über die API" steht nicht mehr in der Expert-Liste (den Menüeintrag gibt es nicht mehr), und
+„eine ganze Liste auf einmal aktualisieren geht damit noch nicht, und ob ein Cache inzwischen archiviert
+wurde, erfährst du so auch nicht" stimmt seit „Liste aktualisieren" nicht mehr. An der Website ist nichts
+geändert: ihr Funktionskatalog vergleicht mit Cachebox für Android und führt die API-Funktionen zu Recht
+als offen.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

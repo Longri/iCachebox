@@ -72,8 +72,7 @@ struct SettingsView: View {
                 Label("Pocket Queries, Logs und Bilder", systemImage: "arrow.down.circle")
             }
             .cacheboxListRow(index: 2)
-            CacheboxListText("Geocaching HQ hat iCacheBox keinen Schlüssel für die offizielle Schnittstelle "
-                             + "gegeben. Pocket Queries, Logs und Bilder kommen deshalb von denselben Seiten, "
+            CacheboxListText("Pocket Queries, Logs und Bilder kommen von denselben Seiten, "
                              + "die die Webseite selbst benutzt. Das ist keine dokumentierte Schnittstelle und "
                              + "von den Nutzungsbedingungen nicht gedeckt – im schlimmsten Fall sperrt "
                              + "Groundspeak das Konto. Nichts davon läuft von allein: geladen wird nur, wenn "

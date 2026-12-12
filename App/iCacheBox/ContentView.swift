@@ -161,7 +161,13 @@ struct ContentView: View {
     /// the waypoints of the selected cache that have coordinates and the parking place.
     private var markers: [MapMarker] {
         let selected = state.selectedCache?.code
-        let own: String? = if case .signedIn(let username, _) = state.account.status { username.lowercased() } else { nil }
+        // Whose caches get the "own" look: the name of whichever sign-in there is - the official interface
+        // if it ever gets a key, otherwise the one on the website (as `MoreView.accountStatus` does). Asking
+        // only the official account meant no cache was ever marked, because there is no key.
+        let own: String? = switch state.account.status {
+        case .signedIn(let username, _): username.lowercased()
+        case .signedOut: state.web.username?.lowercased()
+        }
         var markers = state.lists.rows.map { row in
             MapMarker.cache(row.cache, isSelected: row.cache.code == selected,
                             isOwn: own != nil && row.cache.owner.lowercased() == own)

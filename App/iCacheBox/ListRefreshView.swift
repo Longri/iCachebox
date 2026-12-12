@@ -91,8 +91,8 @@ struct ListRefreshView: View {
             Text(estimate)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color(white: 0.08))
-            Text("Jeder Cache ist eine eigene Anfrage – geocaching.com hat keine Sammelabfrage ohne "
-                 + "API-Schlüssel. Der Lauf hält sich an eine Pause zwischen den Anfragen und lässt sich "
+            Text("Jeder Cache ist eine eigene Anfrage – geocaching.com hat dafür keine Sammelabfrage. "
+                 + "Der Lauf hält sich an eine Pause zwischen den Anfragen und lässt sich "
                  + "jederzeit abbrechen; was bis dahin geholt wurde, bleibt gespeichert.")
                 .font(.footnote)
                 .foregroundStyle(Color(white: 0.3))
