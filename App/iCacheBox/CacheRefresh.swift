@@ -24,6 +24,9 @@ final class CacheRefresh {
         var waypoints = 0
         /// What the head of the page changed about the cache itself ("Favoritenpunkte 42", "deaktiviert").
         var overview: [String] = []
+        /// How many trackables lie in the cache right now. Costs one request of its own: the cache page
+        /// names them only by guid, so the small JSON interface has to be asked (`GCWebTrackable`).
+        var trackables = 0
 
         var text: String {
             var parts = ["\(logs) Log\(logs == 1 ? "" : "s") geladen"]
@@ -34,6 +37,9 @@ final class CacheRefresh {
             if waypoints > 0 { listing.append("\(waypoints) Wegpunkt\(waypoints == 1 ? "" : "e")") }
             if !listing.isEmpty { parts.append("dazu " + Self.list(listing)) }
             if !overview.isEmpty { parts.append(Self.list(overview)) }
+            if trackables > 0 {
+                parts.append("\(trackables) Trackable\(trackables == 1 ? "" : "s")")
+            }
             let images = logImages + spoilers
             if images > 0 { parts.append("\(images) Bild\(images == 1 ? "" : "er")") }
             if downloaded > 0 { parts.append("\(downloaded) heruntergeladen") }
@@ -116,6 +122,23 @@ final class CacheRefresh {
             summary.waypoints = written.listing.waypoints
             summary.overview = written.listing.overview
             let pending = written.pending
+
+            // what lies in the cache right now - one request, and a refusal is no reason to fail the
+            // whole refresh (a basic account sees them, but the interface may still say no)
+            if let found = try? await account.provider.trackables(cacheCode: code) {
+                summary.trackables = found.count
+                await Task.detached(priority: .utility) {
+                    if let trackables = try? TrackableDatabase(url: TrackableModel.url) {
+                        try? trackables.replaceCacheInventory(found, cacheCode: code)
+                    }
+                    if let database = try? CacheDatabase(url: list,
+                                                         userDataURL: CacheListModel.userDataURL) {
+                        try? database.replaceTrackables(found.map {
+                            Trackable(code: $0.code, name: $0.name, cacheCode: code)
+                        }, cacheCode: code)
+                    }
+                }.value
+            }
 
             if account.downloadsImages, !pending.isEmpty {
                 let downloads = await download(pending, account: account, list: list)

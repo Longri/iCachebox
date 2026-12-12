@@ -38,15 +38,32 @@ public enum GCWebLog {
         /// here yet. It matters when a log is edited - leaving it out there would take every picture off
         /// the log, because the server writes the array as it comes.
         public var imageGUIDs: [String]
+        /// What is to happen to the trackables the user carries, while this log is written: carried
+        /// along ("visited") or left here ("dropped"). This is the one place a cache log touches
+        /// trackables at all (c:geo `buildLogBodyNode`, field `trackables`).
+        public var trackableActions: [TrackableAction]
 
         public init(cacheCode: String, type: LogType, date: Date, text: String,
-                    usedFavoritePoint: Bool? = nil, imageGUIDs: [String] = []) {
+                    usedFavoritePoint: Bool? = nil, imageGUIDs: [String] = [],
+                    trackableActions: [TrackableAction] = []) {
             self.cacheCode = cacheCode
             self.type = type
             self.date = date
             self.text = text
             self.usedFavoritePoint = usedFavoritePoint
             self.imageGUIDs = imageGUIDs
+            self.trackableActions = trackableActions
+        }
+    }
+
+    /// One trackable of the user's inventory and what the cache log does with it.
+    public struct TrackableAction: Equatable, Sendable, Hashable, Codable {
+        public var code: String
+        public var type: TrackableLogType
+
+        public init(code: String, type: TrackableLogType) {
+            self.code = code
+            self.type = type
         }
     }
 
@@ -158,8 +175,8 @@ public enum GCWebLog {
     /// (c:geo `TrpcRequestBody` and `buildLogBodyNode`).
     ///
     /// `images` carries the guids of pictures that have already been uploaded - empty on a fresh log,
-    /// because a picture is hung on a log that exists. `trackables` stays empty: this app does not log
-    /// trackables with a cache.
+    /// because a picture is hung on a log that exists. `trackables` says what happens to the trackables
+    /// in the user's own inventory: each one is carried along or left in this cache.
     public static func createLogBody(_ post: Post) throws -> Data {
         try requestBody(referenceCode: post.cacheCode, post: post)
     }
@@ -176,7 +193,9 @@ public enum GCWebLog {
             "logDate": dateText(post.date),
             "logText": post.text,
             "logType": post.type.gcLogTypeID,
-            "trackables": [],
+            "trackables": post.trackableActions.map {
+                ["trackableCode": $0.code, "trackableLogTypeId": $0.type.gcLogTypeID] as [String: Any]
+            },
             // only used for trackable logs of type "retrieved"; the website sends it empty for cache logs
             "geocacheReferenceCode": "",
         ]

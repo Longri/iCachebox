@@ -216,8 +216,16 @@ final class LogDraftModel {
         // log have to be named again - leaving them out would take them off.
         let known = draft.logReference.hasPrefix("GL")
             ? await images(of: draft.uuid).filter(\.isUploaded).map(\.guid) : []
+        // the trackables of the inventory the user chose in the editor; they ride along with the log
+        // itself, so they cost no request of their own (Cachebox `EditDraft`)
+        let uuid = draft.uuid
+        let chosen = await Self.read { try $0.draftTrackables(of: uuid) } ?? []
         let uploaded = try await account.provider.upload(draft, isPremiumMember: account.isPremiumMember,
-                                                         imageGUIDs: known)
+                                                         imageGUIDs: known,
+                                                         trackableActions: chosen.map {
+                                                             GCWebLog.TrackableAction(code: $0.code,
+                                                                                      type: $0.action)
+                                                         })
         let finder = account.username ?? ""
         let foundNumber = draft.foundNumber
         await Self.read { try $0.setUploaded(true, id: uploaded.id, reference: uploaded.logReference) }

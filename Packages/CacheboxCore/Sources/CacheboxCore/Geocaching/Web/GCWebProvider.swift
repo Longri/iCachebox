@@ -166,14 +166,15 @@ extension GCWebProvider {
     /// out for basic accounts, and so does c:geo. The pictures are not sent here - they are hung on the
     /// log afterwards (`uploadImage`), because they need its `GL…` code.
     public func upload(_ draft: LogDraft, isPremiumMember: Bool,
-                       imageGUIDs: [String] = []) async throws -> LogDraft {
+                       imageGUIDs: [String] = [],
+                       trackableActions: [GCWebLog.TrackableAction] = []) async throws -> LogDraft {
         guard draft.isGeocachingCom else {
             throw GCWebError.logIncomplete("\(draft.cacheCode) ist kein Cache von geocaching.com.")
         }
         let post = GCWebLog.Post(cacheCode: draft.cacheCode, type: draft.type, date: draft.date,
                                  text: draft.text,
                                  usedFavoritePoint: isPremiumMember ? draft.usedFavoritePoint : nil,
-                                 imageGUIDs: imageGUIDs)
+                                 imageGUIDs: imageGUIDs, trackableActions: trackableActions)
         // A draft that already carries a `GL…` has been posted before: it is changed, not written again.
         // Posting it twice would leave two logs on the cache and no way to tell them apart.
         let posted = draft.logReference.hasPrefix("GL")
@@ -223,7 +224,7 @@ extension GCWebProvider {
     }
 
     /// The token every writing request carries.
-    private func csrfToken() async throws -> String {
+    func csrfToken() async throws -> String {
         let data = try await session.authorizedData(for: GCWebLog.csrfURL(web: session.addresses.web))
         guard let csrf = GCWebLog.csrfToken(data) else {
             throw GCWebError.parserChanged("kein CSRF-Token")

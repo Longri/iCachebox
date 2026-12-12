@@ -95,7 +95,7 @@ public final class FeatureCatalog {
                     new Feature("loggen-07", "Textvorlagen mit Platzhaltern", false),
                     new Feature("loggen-08", "Bilder zum Log hochladen, mit Titel und Beschreibung", true),
                     new Feature("loggen-09", "Hochgeladenes Log ändern oder auf geocaching.com löschen", true),
-                    new Feature("loggen-10", "Trackables im Log loggen", false))),
+                    new Feature("loggen-10", "Trackables im Log loggen", true))),
             new Section("dayGcLiveIcon.png", "Geocaching Live",
                     "Caches über die offizielle Geocaching-API laden und aktuell halten. Für iOS gibt es keinen "
                             + "API-Schlüssel; abgehakt ist deshalb, was iCachebox über die Seiten der Webseite "
@@ -126,9 +126,9 @@ public final class FeatureCatalog {
                     new Feature("tracks-04", "Trackliste: auf der Karte zeigen, umbenennen, speichern, entfernen, löschen", false))),
             new Section("tb.png", "Trackables",
                     "Travelbugs und Coins verwalten: entdecken, mitnehmen, ablegen.", List.of(
-                    new Feature("trackables-01", "Eigenes Trackable-Inventar laden und aktualisieren", false),
-                    new Feature("trackables-02", "Trackable per Code suchen und Details anzeigen", false),
-                    new Feature("trackables-03", "Trackables loggen: entdeckt, besucht, abgelegt, mitgenommen, Notiz – auch für alle auf einmal", false))),
+                    new Feature("trackables-01", "Eigenes Trackable-Inventar laden und aktualisieren", true),
+                    new Feature("trackables-02", "Trackable per Code suchen und Details anzeigen", true),
+                    new Feature("trackables-03", "Trackables loggen: entdeckt, besucht, abgelegt, mitgenommen, Notiz – auch für alle auf einmal", true))),
             new Section("bigTraditional.png", "Cache-Details & Wegpunkte",
                     "Beschreibung, Hinweise und zusätzliche Informationen zum ausgewählten Cache.", List.of(
                     new Feature("cache-details-01", "Cachebeschreibung mit Bildern und Links anzeigen", true),

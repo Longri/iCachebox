@@ -182,7 +182,7 @@ private struct MainScreen: View {
     @ViewBuilder
     private func page(_ button: MainButton) -> some View {
         switch button {
-        case .caches: CacheListView()
+        case .caches: CachesPage()
         case .cache: CacheDetailView()
         case .navigation: NavigationPage()
         case .tools: LogDraftsView()
@@ -200,6 +200,24 @@ private struct MainScreen: View {
 
 /// Map and compass, the views of the navigation button. The map stays under the compass, so that it does not load
 /// again when it comes back.
+/// The list button shows either the cache list or the trackables (Cachebox: two views on button 1).
+private struct CachesPage: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        let trackables = state.view == .trackables
+        ZStack {
+            CacheListView()
+                .opacity(trackables ? 0 : 1)
+                .allowsHitTesting(!trackables)
+                .accessibilityHidden(trackables)
+            if trackables {
+                TrackableListView()
+            }
+        }
+    }
+}
+
 private struct NavigationPage: View {
     @Environment(AppState.self) private var state
 

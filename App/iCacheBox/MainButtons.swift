@@ -48,7 +48,7 @@ enum MainButton: Int, CaseIterable, Identifiable {
         case .caches:
             [.init(.show(.cacheList), isDefault: true, gesture: .up),
              .init(.parking, gesture: .down),
-             .init(.trackables, gesture: .right),
+             .init(.show(.trackables), gesture: .right),
              .init(.share, gesture: .left)]
         case .cache:
             [.init(.show(.description), isDefault: true, gesture: .up),
@@ -91,6 +91,7 @@ enum MainButton: Int, CaseIterable, Identifiable {
 /// A view above the main buttons (Cachebox: the `AbstractShowAction`s that show a view).
 enum MainView: Hashable {
     case cacheList
+    case trackables
     case description, waypoints, logs, spoiler
     case map, compass
     case drafts
@@ -98,7 +99,7 @@ enum MainView: Hashable {
 
     var button: MainButton {
         switch self {
-        case .cacheList: .caches
+        case .cacheList, .trackables: .caches
         case .description, .waypoints, .logs, .spoiler: .cache
         case .map, .compass: .navigation
         case .drafts: .tools
@@ -109,6 +110,7 @@ enum MainView: Hashable {
     var title: String {
         switch self {
         case .cacheList: "Cacheliste"
+        case .trackables: "Trackables"
         case .description: "Beschreibung"
         case .waypoints: "Wegpunkte"
         case .logs: "Logs"
@@ -123,6 +125,7 @@ enum MainView: Hashable {
     var systemImage: String {
         switch self {
         case .cacheList: "list.bullet"
+        case .trackables: "tag"
         case .description: "doc.text"
         case .waypoints: "mappin.and.ellipse"
         case .logs: "text.bubble"
@@ -138,7 +141,7 @@ enum MainView: Hashable {
 /// What a main button can do (Cachebox `Action`/`AbstractAction`).
 enum MainAction: Hashable {
     case show(MainView)
-    case parking, trackables, share
+    case parking, share
     case hint, notes, browser, quickDraft
     case navigate, tracks, mapDownload
     case solver, solver2, photo, video, voiceNote
@@ -151,7 +154,6 @@ enum MainAction: Hashable {
         switch self {
         case .show(let view): view.title
         case .parking: "Parkplatz"
-        case .trackables: "Trackables"
         case .share: "Teilen"
         case .hint: "Hinweis"
         case .notes: "Notizen"
@@ -183,7 +185,7 @@ enum MainAction: Hashable {
         // writing a log is one of the everyday functions, so it is in every level
         case .show, .share, .hint, .notes, .navigate, .mapDownload, .parking, .settings, .help, .torch,
              .quickDraft, .filter, .addWaypoint, .uploadDrafts: .standard
-        case .browser, .trackables, .tracks: .advanced
+        case .browser, .tracks: .advanced
         case .solver, .solver2, .photo, .video, .voiceNote: .expert
         }
     }
@@ -192,7 +194,6 @@ enum MainAction: Hashable {
         switch self {
         case .show(let view): view.systemImage
         case .parking: "car"
-        case .trackables: "tag"
         case .share: "square.and.arrow.up"
         case .hint: "lightbulb"
         case .notes: "note.text"

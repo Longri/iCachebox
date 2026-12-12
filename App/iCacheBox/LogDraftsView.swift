@@ -12,6 +12,8 @@ struct LogDraftsView: View {
     @State private var chosen: LogDraft?
     @State private var draftToDelete: LogDraft?
     @State private var postedToDelete: LogDraft?
+    @State private var chosenTrackable: TrackableLogDraft?
+    @State private var trackableDrafts: [TrackableLogDraft] = []
 
     private var model: LogDraftModel { state.drafts }
 
@@ -39,6 +41,17 @@ struct LogDraftsView: View {
                     .buttonStyle(.plain)
                     .cacheboxListRow(index: index)
                 }
+                // the logs written on trackables; Cachebox keeps them in the same list
+                if !trackableDrafts.isEmpty {
+                    CacheboxListText("Trackables")
+                    ForEach(Array(trackableDrafts.enumerated()), id: \.element.id) { index, draft in
+                        Button { chosenTrackable = draft } label: {
+                            TrackableDraftRow(draft: draft)
+                        }
+                        .buttonStyle(.plain)
+                        .cacheboxListRow(index: index)
+                    }
+                }
             }
             .cacheboxPage()
             .navigationTitle("Entwürfe")
@@ -57,6 +70,47 @@ struct LogDraftsView: View {
             .environment(\.colorScheme, .light)
         }
         .task { await model.load() }
+        .task(id: state.trackables.revision) {
+            trackableDrafts = await LogDraftModel.read { try $0.trackableDrafts() } ?? []
+        }
+        // what can be done with one trackable log (the same choices as for a cache log)
+        .confirmationDialog(chosenTrackable.map { "\($0.typeTitle) · \($0.trackableName)" } ?? "",
+                            isPresented: Binding(get: { chosenTrackable != nil },
+                                                 set: { if !$0 { chosenTrackable = nil } }),
+                            titleVisibility: .visible, presenting: chosenTrackable) { draft in
+            if !draft.isUploaded {
+                Button("Hochladen") {
+                    Task {
+                        await state.trackables.upload(draft, account: state.web)
+                        trackableDrafts = await LogDraftModel.read { try $0.trackableDrafts() } ?? []
+                    }
+                }
+            }
+            if draft.isUploaded, !draft.logReference.isEmpty {
+                Button("Log im Browser öffnen") {
+                    if let url = draft.logURL { UIApplication.shared.open(url) }
+                }
+                Button("Log auf geocaching.com löschen", role: .destructive) {
+                    Task {
+                        await state.trackables.deletePosted(draft, account: state.web)
+                        trackableDrafts = await LogDraftModel.read { try $0.trackableDrafts() } ?? []
+                    }
+                }
+            }
+            Button(draft.isUploaded ? "Als wartend markieren" : "Als hochgeladen markieren") {
+                Task {
+                    await state.trackables.setUploaded(!draft.isUploaded, draft: draft)
+                    trackableDrafts = await LogDraftModel.read { try $0.trackableDrafts() } ?? []
+                }
+            }
+            Button("Entwurf löschen", role: .destructive) {
+                Task {
+                    await state.trackables.delete(draft)
+                    trackableDrafts = await LogDraftModel.read { try $0.trackableDrafts() } ?? []
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        }
         // the menu of one draft (Cachebox `onItemClicked`)
         .sheet(item: $chosen) { draft in
             LogDraftMenu(draft: draft) { action in
@@ -317,3 +371,48 @@ private struct LogDraftMenu: View {
     }
 }
 
+
+/// One trackable log in the drafts list.
+private struct TrackableDraftRow: View {
+    let draft: TrackableLogDraft
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(draft.type.iconName)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(draft.typeTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.black)
+                    Spacer(minLength: 0)
+                    Image(systemName: draft.isUploaded ? "cloud" : "clock")
+                        .font(.caption2)
+                        .foregroundStyle(Color.black.opacity(0.5))
+                }
+                Text(draft.trackableName.isEmpty ? draft.trackableCode
+                     : "\(draft.trackableName) (\(draft.trackableCode))")
+                    .font(.caption)
+                    .foregroundStyle(Color.black.opacity(0.6))
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(draft.date.formatted(date: .abbreviated, time: .omitted))
+                    if !draft.cacheName.isEmpty { Text("· \(draft.cacheName)").lineLimit(1) }
+                }
+                .font(.caption)
+                .foregroundStyle(Color.black.opacity(0.6))
+                if !draft.text.isEmpty {
+                    Text(draft.text)
+                        .font(.caption)
+                        .foregroundStyle(Color.black.opacity(0.8))
+                        .lineLimit(3)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}

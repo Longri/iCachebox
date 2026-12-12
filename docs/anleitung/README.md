@@ -276,7 +276,8 @@ Der **Cache**-Knopf zeigt den gewählten Cache. Oben schaltest du um zwischen de
 Menü des Knopfs oder per Wischen (nach rechts Wegpunkte, nach unten Logs):
 
 - **Beschreibung:** Typ, Owner, Schwierigkeit und Gelände, Größe, Koordinaten, Versteckdatum, Region,
-  Favoritenpunkte, Trackables, die Attribute als Symbole (durchgestrichen = trifft nicht zu, Tippen zeigt den Text)
+  Favoritenpunkte, die Trackables im Cache (ein Tipp öffnet das Trackable, siehe „Trackables“),
+  die Attribute als Symbole (durchgestrichen = trifft nicht zu, Tippen zeigt den Text)
   und die Beschreibung des Owners. Links in der Beschreibung öffnen Safari.
 - **Wegpunkte:** Der Cache selbst und alle zusätzlichen Wegpunkte mit Typ, Koordinaten, Beschreibung, Hinweis und
   Entfernung. Wegpunkte mit verborgenen Koordinaten sind als solche markiert und ausgegraut. Ein Tipp auf eine Zeile
@@ -574,6 +575,68 @@ Datei teilen, in Dateien sichern oder dir selbst schicken und deine Logs dann am
 
 Bilder kann die Datei nicht mitnehmen – die gehen nur mit **Hochladen** hinaus.
 
+## Trackables
+
+![Trackables](bilder/trackables.png)
+
+Travelbugs und Geocoins reisen von Cache zu Cache. Der **Cacheliste**-Knopf nach rechts gewischt (oder ein
+Zusatzknopf, siehe „Die Zusatzknöpfe selbst wählen“) zeigt **dein Inventar** – alles, was du gerade bei dir
+trägst.
+
+Dafür muss **Pocket Queries, Logs und Bilder** in den Einstellungen an und dein Konto angemeldet sein (siehe
+„Dein geocaching.com-Konto“). Ohne Anmeldung bleiben die Einträge im Menü grau.
+
+### Dein Inventar
+
+**⋯ › Inventar aktualisieren** holt die Liste von geocaching.com. Jede Zeile zeigt Bild, Name, Code und wo das
+Trackable gerade steckt; ein Schlüssel am Rand heißt, dass iCacheBox die geheime Nummer kennt und dich beim
+Loggen nicht danach fragt. Eine Uhr heißt, dass noch ein Entwurf dazu wartet.
+
+**⋯ › TB suchen** findet ein fremdes Trackable – gib den öffentlichen Code (`TB…`) oder die geheime Nummer vom
+Anhänger ein. Mit der geheimen Nummer kannst du es anschließend auch loggen, mit dem Code allein nur ansehen und
+als entdeckt melden.
+
+### Was ein Trackable erzählt
+
+![Ein Trackable](bilder/trackable-details.png)
+
+Ein Tipp auf eine Zeile öffnet die Details: Typ, Besitzer, Startort, seit wann es unterwegs ist, wie weit es
+gereist ist, dazu **Ziel** und **Beschreibung** des Besitzers und die letzten Logs. **Aktualisieren** holt alles
+neu. Kennt iCacheBox die geheime Nummer noch nicht, kannst du sie hier eintragen – sie bleibt auf dem iPhone und
+geht nur mit deinen eigenen Logs hinaus.
+
+### Loggen
+
+Das Menü in den Details bietet genau die Logtypen an, die für dich gerade möglich sind – wie in Cachebox hängt
+das davon ab, wem das Trackable gehört, wo es steckt und ob du es gerade trägst:
+
+- **Entdeckt:** Du hast es gesehen und die Nummer notiert, es bleibt aber liegen.
+- **Mitgenommen:** Du nimmst es aus einem Cache; danach steht es in deinem Inventar.
+- **Abgelegt:** Du legst es in den gewählten Cache.
+- **Besucht:** Es war mit dir am Cache, bleibt aber bei dir.
+- **Notiz**, **Als fehlend melden**, **In die Sammlung** / **Ins Inventar**: wie auf der Webseite.
+
+Der Editor sieht aus wie der für Cache-Logs: Datum, Text, und unten **Speichern** (bleibt als Entwurf liegen,
+auch ohne Netz) oder **Hochladen** (speichert und schickt gleich los). Die Entwürfe stehen unter **Entwürfe** in
+einem eigenen Abschnitt; dort lädst du sie später hoch, markierst sie von Hand oder löschst sie wieder. Ein schon
+hochgeladenes Log lässt sich **ändern** oder **auf geocaching.com löschen** – genau wie bei Cache-Logs.
+
+**Alle auf einmal:** **⋯ › Alle: Notiz**, **Alle: Besucht** oder **Alle: Abgelegt** schreibt denselben Text für
+dein ganzes Inventar. Du siehst vorher, welche Trackables mitgehen, und kannst einzelne abwählen. Sie gehen
+nacheinander hinaus, mit kleiner Pause dazwischen; geht etwas schief, hält der Lauf an und sagt, wie viele durch
+sind.
+
+### Mit dem Cache-Log zusammen
+
+Am einfachsten geht es beim Loggen des Caches selbst: Unter dem Logtext steht **Deine Trackables** mit
+**Nichts / Besucht / Abgelegt** je Trackable. Was du hier wählst, geht **mit** dem Cache-Log hinaus – ohne
+weitere Anfrage und ohne zweiten Entwurf.
+
+### Trackables im Cache
+
+Welche Trackables in einem Cache liegen sollen, steht in der **Beschreibung**. Ein Tipp öffnet das Trackable,
+und von dort meldest du es als entdeckt oder nimmst es mit. Diese Liste kommt mit **Cache aktualisieren**.
+
 ## Offline-Karten
 
 ![Karten und Themes](bilder/karten.png)
@@ -857,7 +920,7 @@ stattdessen über die Webseite – siehe „Caches um einen Punkt herunterladen�
 geocaching.com laden“; eine ganze Liste auf einmal aktualisieren geht damit noch nicht, und ob ein Cache
 inzwischen archiviert wurde, erfährst du so auch nicht), die kleine Karte im Kompass, die Kartenmodi WP,
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
-fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Bilder und Trackables zum Log, Solver,
-Tracks, Trackables, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
+fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Solver,
+Tracks, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.

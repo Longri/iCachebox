@@ -65,6 +65,8 @@ struct CacheDetailView: View {
     @Environment(AppState.self) private var state
     @State private var descriptionHeight: CGFloat = 200
     @State private var gallery: GalleryRequest?
+    /// The trackable of the listing whose details are open.
+    @State private var shownTrackable: TrackableCode?
 
     private var details: SelectedCacheDetails.Details? { state.selectedDetails }
 
@@ -89,6 +91,9 @@ struct CacheDetailView: View {
         .fullScreenCover(item: $gallery) { request in
             CacheImageGallery(images: request.images, index: request.index)
                 .environment(state)
+        }
+        .sheet(item: $shownTrackable) { code in
+            TrackableDetailView(code: code.id)
         }
     }
 
@@ -313,7 +318,25 @@ struct CacheDetailView: View {
             if !details.trackables.isEmpty {
                 GridRow {
                     Text("Trackables").foregroundStyle(.secondary)
-                    Text(details.trackables.map(\.name).joined(separator: ", "))
+                    // a tap opens the trackable, where it can be looked up and logged
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(details.trackables) { trackable in
+                            Button { shownTrackable = TrackableCode(trackable.code) } label: {
+                                HStack(spacing: 6) {
+                                    Image("tb")
+                                        .resizable()
+                                        .interpolation(.high)
+                                        .frame(width: 16, height: 16)
+                                    Text(trackable.name.isEmpty ? trackable.code : trackable.name)
+                                        .multilineTextAlignment(.leading)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
             }
             if !cache.gpxFile.isEmpty {

@@ -16,8 +16,9 @@ public final class DraftDatabase {
     let clock: SyncClock
 
     /// Schema version in `PRAGMA user_version`. 1: first schema; 2: uuid, stamp and gravestone, so that a
-    /// draft is the same draft on every device; 3: the pictures that go with a log.
-    static let schemaVersion = 3
+    /// draft is the same draft on every device; 3: the pictures that go with a log; 4: logs the user
+    /// wrote on a trackable, which wait the same way.
+    static let schemaVersion = 4
 
     public init(url: URL, clock: SyncClock? = nil) throws {
         self.url = url
@@ -45,6 +46,8 @@ public final class DraftDatabase {
             for id in old { try fill.run([UUID().uuidString, clock.now().text, id]) }
             try db.execute("CREATE UNIQUE INDEX IF NOT EXISTS drafts_uuid ON drafts(uuid);")
             try db.execute(Self.createImageSchema)
+            try db.execute(Self.createTrackableSchema)
+            try db.execute(Self.createDraftTrackableSchema)
             try db.execute("PRAGMA user_version = \(Self.schemaVersion);")
         }
     }
@@ -92,6 +95,44 @@ public final class DraftDatabase {
             sort_index INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS draft_images_draft ON draft_images(draft_uuid);
+        """
+
+    /// Logs the user wrote on a trackable. Their own table rather than a column on `drafts`: a trackable
+    /// log has no cache type, no find number and no favourite point, but a tracking code and a log type
+    /// of its own - sharing one table would mean half the columns are always empty.
+    private static let createTrackableSchema = """
+        CREATE TABLE IF NOT EXISTS trackable_drafts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uuid TEXT NOT NULL,
+            trackable_code TEXT NOT NULL,
+            trackable_name TEXT NOT NULL DEFAULT '',
+            icon_url TEXT NOT NULL DEFAULT '',
+            tracking_code TEXT NOT NULL DEFAULT '',
+            type TEXT NOT NULL,
+            date REAL NOT NULL,
+            text TEXT NOT NULL DEFAULT '',
+            cache_code TEXT NOT NULL DEFAULT '',
+            cache_name TEXT NOT NULL DEFAULT '',
+            uploaded INTEGER NOT NULL DEFAULT 0,
+            uploaded_at REAL,
+            log_reference TEXT NOT NULL DEFAULT '',
+            stamp TEXT,
+            deleted_at TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS trackable_drafts_uuid ON trackable_drafts(uuid);
+        CREATE INDEX IF NOT EXISTS trackable_drafts_code ON trackable_drafts(trackable_code);
+        """
+
+    /// What a cache log is to do with the trackables the user carries, kept by the draft's uuid like
+    /// its pictures. Written only when the user chose something other than "leave it alone".
+    private static let createDraftTrackableSchema = """
+        CREATE TABLE IF NOT EXISTS draft_trackables (
+            draft_uuid TEXT NOT NULL,
+            trackable_code TEXT NOT NULL,
+            trackable_name TEXT NOT NULL DEFAULT '',
+            action TEXT NOT NULL,
+            PRIMARY KEY (draft_uuid, trackable_code)
+        );
         """
 
     private static let columns = """

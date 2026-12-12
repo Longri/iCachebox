@@ -64,6 +64,8 @@ struct LogEditor: View {
                     textEditor
                     LogEditorImages(draftUUID: draft.uuid, logReference: draft.logReference,
                                     images: $images) { await loadImages() }
+                    // what the trackables in the inventory do with this log (Cachebox `EditDraft`)
+                    LogEditorTrackables(draftUUID: draft.uuid)
                 }
                 .padding(12)
             }

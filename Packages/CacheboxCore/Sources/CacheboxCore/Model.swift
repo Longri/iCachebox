@@ -318,19 +318,7 @@ public struct CacheImage: Identifiable, Hashable, Codable, Sendable {
     public var isDownloaded: Bool { fileName != nil }
 }
 
-/// A trackable (travel bug, coin) listed in a cache.
-public struct Trackable: Identifiable, Hashable, Codable, Sendable {
-    public var code: String
-    public var id: String { code }
-    public var name: String
-    public var cacheCode: String
-
-    public init(code: String, name: String, cacheCode: String) {
-        self.code = code
-        self.name = name
-        self.cacheCode = cacheCode
-    }
-}
+// `Trackable` and its log types live in Trackable.swift.
 
 /// The fields of a cache needed for the cache list (cheap to load for thousands of caches).
 public struct CacheSummary: Identifiable, Hashable, Sendable {

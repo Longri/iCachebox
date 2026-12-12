@@ -65,6 +65,16 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `GeocachingAuthenticator.swift` (Actor: hält die Tokens, erneuert sie bei mehreren Wartenden nur einmal,
     wirft einen abgelehnten Refresh-Token weg), `GeocachingAPI.swift` (`GET /v1/users/me`, Wiederholung nach
     401, 429 = Ratelimit)
+  - Trackables: `Trackable.swift` (`Trackable`, `TrackableLogType` mit den Logtyp-IDs von geocaching.com,
+    `TrackableLog`, `trackableLogTypes(for:user:)` = Cachebox `Trackable.isLogTypePossible`),
+    `TrackableDatabase.swift` (`Documents/Trackables.db3`, Schema 1, Tabellen `trackables`/`trackable_logs`;
+    `in_inventory` setzt nur `replaceInventory`, eine gelesene Seite sagt darüber nichts),
+    `TrackableLogDraft.swift` (ein Trackable-Log als Entwurf, wie beim Cache-Log),
+    `DraftDatabase+Trackable.swift` (Schema 4: `trackable_drafts` und `draft_trackables` = was mit einem
+    Cache-Log hinausgehen soll), `Geocaching/Web/GCWebTrackable.swift` (Parser für Inventar-JSON,
+    Cache-Inventar, `track/details.aspx` samt Logs; Bildadressen gehen gegen den eingestellten Host),
+    `Geocaching/Web/GCWebProvider+Trackable.swift` (Inventar, Suche über Code oder geheime Nummer,
+    Loggen/Ändern/Löschen eines Trackable-Logs)
   - `Geocaching/Web/` – die Seiten, die die Webseite selbst benutzt (Endpunkte aus c:geo, Apache-2.0,
     Commit `5c2242e`, nachgesehen am 29.11.2026; kein Code übernommen): `GCWebSession.swift` (Actor mit den
     Sitzungs-Cookies im Schlüsselbund – `gspkauth` und der Rest des Satzes in `GCWebCookie.others`,
@@ -1292,6 +1302,50 @@ Anleitung um „Bilder zum Log" und „Ein Log noch einmal ändern" samt Screens
 `entwuerfe.png` neu aufgenommen (Bildsymbol mit Zahl in der Zeile). Website: `loggen-08` („Bilder zum Log
 hochladen, mit Titel und Beschreibung") und das neue `loggen-09` („Hochgeladenes Log ändern oder auf
 geocaching.com löschen") auf erledigt, Trackables stehen als `loggen-10` weiter offen.
+
+Trackables holen und loggen (seit 12.12.2026, Ablauf wie Cachebox `ShowTrackableList`/`TB_Details`/`TB_Log`,
+Endpunkte wie c:geo): Der Cacheliste-Knopf nach rechts gewischt zeigt das eigene Inventar
+(`TrackableListView.swift`), ein Tipp die Details (`TrackableDetailView.swift`) mit Ziel, Beschreibung,
+Logs und der geheimen Nummer, das Menü die Logtypen, die gerade möglich sind. Geloggt wird im
+Tagesskin-Dialog (`TrackableLogEditor.swift`) mit **Speichern** (Entwurf) und **Hochladen** – dieselben
+zwei Knöpfe wie beim Cache-Log, Cachebox hat dafür den Radioknopf „Direkt loggen"/„Nur Entwurf". Dazu
+**Alle: Notiz/Besucht/Abgelegt** für das ganze Inventar (einzelne abwählbar, einer nach dem anderen mit
+250 ms Pause), **TB suchen** über Code oder geheime Nummer, und im Cache-Log-Editor der Abschnitt
+**Deine Trackables** (`LogEditorTrackables.swift`): Nichts/Besucht/Abgelegt je Trackable geht als
+`trackables`-Feld **mit** dem Cache-Log hinaus, ohne zweite Anfrage. Die Entwürfe stehen in einem eigenen
+Abschnitt der Entwurfsliste mit demselben Menü wie Cache-Entwürfe (Hochladen, Ändern, Als (nicht)
+hochgeladen markieren, Log im Browser öffnen, Log auf geocaching.com löschen, Löschen).
+Gelesen wird über dieselbe Sitzung wie Logs und Pocket Queries: `GET /api/proxy/trackables` (eigenes
+Inventar, bringt die geheimen Nummern gleich mit), `GET /api/proxy/web/v1/trackables/geocache/<GC>` (was
+im Cache liegen soll – `CacheRefresh` holt das mit, eine Anfrage mehr je Cache),
+`GET /track/details.aspx?tracker=<TB… oder geheime Nummer>` (Details und Logs, alte ASP.NET-IDs),
+`POST …/trpc/web.logs.createTrackableLog|updateTrackableLog|deleteTrackableLog` mit CSRF-Token wie beim
+Cache-Log (Endpunkte, Parameter und Logtyp-IDs aus c:geo `GCLogAPI`/`GCWebAPI`, Apache-2.0, master HEAD
+`6743fb9fa47eea8fd4aa1bdf1e3e571cf5f144d2`, nachgesehen am 12.12.2026; kein Code übernommen).
+Abweichungen: Cachebox holt all das über die offizielle API (mit Schlüssel) und kennt den Umweg über die
+Webseite nicht; kein Loggen von Trackables, die man nicht trägt, ohne geheime Nummer (die Webseite
+verlangt sie – mit dem Code allein geht nur Ansehen); keine Bilder zum Trackable-Log; die geheime Nummer
+bleibt lokal und geht nicht in den iCloud-Abgleich; Trackables reisen nicht mit der Liste, sondern liegen
+in einer eigenen Datei (`Trackables.db3`), weil sie zu keiner Liste gehören; kein Lauf im Hintergrund.
+Dabei behoben: Die Bildadressen der Seite wurden starr gegen `https://www.geocaching.com` aufgelöst – ein
+Testserver blieb damit kein Testserver, das Symbol kam vom echten Dienst; jetzt gegen
+`GCWebSession.Addresses.web`. Ebenso stand die Überschrift des Kastens im Text („Current GoalNach Island
+reisen."), weil `<h3>` mitgelesen wurde (`withoutHeading`). Und `upsert` nahm `in_inventory` aus jeder
+gelesenen Seite, womit ein Trackable nach „Aktualisieren" aus dem Inventar fiel.
+In der Oberfläche dabei gelernt: Ein `Group`, der nichts rendert, ist kein View – das `.task` daran läuft
+nie. Der Abschnitt „Deine Trackables" blieb deshalb beim ersten Lauf leer (jetzt ein `VStack`).
+Geprüft: 36 Tests in den beiden neuen Suiten (Parser für Inventar, Cache-Inventar, Detailseite samt Logs,
+Logtyp-Regeln von Cachebox, Rümpfe für Anlegen/Ändern/Löschen, Datenbank mit Inventar, Grabstein und
+Entwürfen, Bildadressen gegen den eingestellten Host), die ganze Paket-Suite läuft durch, und im Simulator
+der ganze Weg gegen einen lokalen Testserver statt geocaching.com: Inventar laden („2 Trackables im
+Inventar", genau zwei Anfragen), Details mit Ziel, Beschreibung, Besitzer, Reiseweg und zwei Logs,
+„Besucht" hochladen (ein `createTrackableLog` mit `logType: 75`, Cache und geheimer Nummer), der Entwurf
+steht danach in der Entwurfsliste, „Alle: Besucht" schreibt genau zwei Logs mit den richtigen Nummern,
+und ein Cache-Log nimmt das gewählte Trackable als `trackables: [{TB1ABCD, 75}]` mit.
+Nicht geprüft: **das echte geocaching.com – es wurde nicht angefasst und kein Konto benutzt**, die
+Endpunkte sind also nur gegen den Testserver und gegen c:geos Quelltext belegt; „TB suchen" nur in den
+Tests, nicht im Simulator; ein Trackable, das jemand anderem gehört; abgelehnte Logs am echten Dienst;
+sehr große Inventare; iPad, VoiceOver, echtes Gerät.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

@@ -30,7 +30,7 @@ extension AppState {
         case .uploadDrafts: drafts.pendingCount > 0 && canUploadDrafts
         case .quickDraft: selectedCache != nil
         // not built yet
-        case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: false
+        case .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: false
         }
     }
 
@@ -53,7 +53,7 @@ extension AppState {
             listUI.showFilter = true
         case .addWaypoint: addWaypoint()
         case .uploadDrafts: Task { await uploadAllDrafts() }
-        case .trackables, .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: break
+        case .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: break
         }
     }
 
@@ -90,7 +90,7 @@ extension AppState {
     /// Cheap check for the three dots on the button (without building the entries).
     func hasContextMenu(_ view: MainView) -> Bool {
         switch view {
-        case .cacheList, .map, .compass, .drafts: true
+        case .cacheList, .map, .compass, .drafts, .trackables: true
         case .description, .waypoints, .logs, .spoiler: selectedCache != nil
         case .more: false
         }
@@ -120,9 +120,48 @@ extension AppState {
             return ViewContextMenu(title: "Kompass", entries: compassEntries)
         case .drafts:
             return ViewContextMenu(title: "Entwürfe", entries: draftEntries)
+        case .trackables:
+            return ViewContextMenu(title: "Trackables", entries: trackableEntries)
         case .more:
             return nil
         }
+    }
+
+    /// Trackables (Cachebox `ShowTrackableList.getContextMenu`: TB suchen, Inventar aktualisieren and
+    /// the three bulk logs). The bulk logs need a signed-in account, the search too - without one they
+    /// are greyed out instead of hidden, so that the user sees what is there.
+    var trackableEntries: [MenuEntry] {
+        let signedIn = web.isEnabled && web.isSignedIn
+        let busy = trackables.isBusy
+        var entries = [
+            MenuEntry("TB suchen", systemImage: "magnifyingglass", id: "tb-search",
+                      isDisabled: !signedIn || busy) { [weak self] in
+                self?.trackables.isSearching = true
+            },
+            MenuEntry("Inventar aktualisieren", systemImage: "arrow.clockwise", id: "tb-refresh",
+                      isDisabled: !signedIn || busy) { [weak self] in
+                guard let self else { return }
+                Task { await self.trackables.refreshInventory(account: self.web) }
+            },
+            .divider("tb-bulk"),
+        ]
+        let empty = trackables.inventory.isEmpty
+        for type in [TrackableLogType.note, .visited, .dropped] {
+            entries.append(MenuEntry("Alle: \(type.label)", image: type.iconName,
+                                     id: "tb-all-\(type.rawValue)",
+                                     isDisabled: !signedIn || busy || empty
+                                                 || (type.needsCache && selectedCache == nil)) {
+                [weak self] in
+                self?.trackableBulkType = type
+            })
+        }
+        entries.append(.divider("tb-upload"))
+        entries.append(MenuEntry("Logs hochladen", systemImage: "icloud.and.arrow.up", id: "tb-upload",
+                                 isDisabled: !signedIn || busy) { [weak self] in
+            guard let self else { return }
+            Task { await self.trackables.uploadPending(account: self.web) }
+        })
+        return entries
     }
 
     /// Cache list (Cachebox `ShowGeoCaches.getContextMenu`: sort, filter, import, lists, delete).
