@@ -24,7 +24,7 @@ public final class FeatureCatalog {
                     new Feature("cacheliste-07", "Liste auf Caches im Umkreis von 5 km beschränken", false),
                     new Feature("cacheliste-08", "Nach Name, GC-Code und Owner suchen", true),
                     new Feature("cacheliste-09", "Nach Status, Typ, Schwierigkeit und Gelände filtern, Filter zurücksetzen", true),
-                    new Feature("cacheliste-10", "Nach Größe, Favoritenpunkten, Attributen, GPX-Datei, Notiz, Trackables und korrigierten Koordinaten filtern", false),
+                    new Feature("cacheliste-10", "Nach Größe, Attributen, GPX-Datei, Notiz, Trackables und korrigierten Koordinaten filtern", false),
                     new Feature("cacheliste-11", "Filtervorlagen „Alle Caches“ und „Alle zu findenden“", true),
                     new Feature("cacheliste-12", "Weitere Filtervorlagen (Schnelle Caches, Anfänger, Highlights, TB ablegen …) und eigene Vorlagen speichern", false),
                     new Feature("cacheliste-13", "Cache als Favorit markieren", true),
@@ -37,7 +37,8 @@ public final class FeatureCatalog {
                     new Feature("cacheliste-20", "Datenbank ins Programm kopieren oder hinauskopieren", false),
                     new Feature("cacheliste-21", "GSAK-Datenbank importieren", false),
                     new Feature("cacheliste-22", "Beschreibungs- und Spoilerbilder beim Import vorladen", false),
-                    new Feature("cacheliste-23", "Alte Logs beim Import löschen und Datenbank komprimieren", false))),
+                    new Feature("cacheliste-23", "Alte Logs beim Import löschen und Datenbank komprimieren", false),
+                    new Feature("cacheliste-24", "Nach Favoritenpunkten filtern und sortieren", true))),
             new Section("map.png", "Offline-Karte",
                     "Mapsforge-Vektorkarten mit frei wählbarem Theme, Freizeitkarten für ganz Europa direkt in der App laden. Alle Caches der Liste liegen auf der Karte, ein Tipp öffnet ihre Info-Blase. Dein Standort als Pfeil in Blickrichtung, im GPS-Modus folgt dir die Karte. Drehst du die Karte, bleibt die Beschriftung lesbar und steht nie kopfüber; ist sie dir zu klein, zeichnet iCachebox sie auf Wunsch bis 200 % größer.", List.of(
                     new Feature("karte-01", "Mapsforge-Vektorkarten (.map) offline anzeigen", true),
@@ -113,7 +114,8 @@ public final class FeatureCatalog {
                     new Feature("geocaching-live-09", "Beobachtungs-, Favoriten-, Ignorier- und Bookmark-Listen", false),
                     new Feature("geocaching-live-10", "Korrigierte Koordinaten und Notiz hochladen", false),
                     new Feature("geocaching-live-11", "Owner per E-Mail oder Nachricht kontaktieren", false),
-                    new Feature("geocaching-live-12", "Lab-Caches laden", false))),
+                    new Feature("geocaching-live-12", "Lab-Caches laden", false),
+                    new Feature("geocaching-live-13", "Ganze Liste aktualisieren, z. B. für die Favoritenpunkte aller Caches", true))),
             new Section("solverIcon.png", "Solver",
                     "Formeln und Variablen für Multis und Mysteries rechnen, ohne Zettel und Stift.", List.of(
                     new Feature("solver-01", "Solver: Formeln mit Variablen und Funktionen, fehlende Variablen einfügen", false),
@@ -137,7 +139,7 @@ public final class FeatureCatalog {
                     new Feature("cache-details-04", "Listing im Browser öffnen", true),
                     new Feature("cache-details-05", "Logbuch und Karte auf geocaching.com öffnen", false),
                     new Feature("cache-details-06", "Hinweis anzeigen", true),
-                    new Feature("cache-details-07", "Hinweis ver- und entschlüsseln (ROT13)", false),
+                    new Feature("cache-details-07", "Hinweis ver- und entschlüsseln (ROT13)", true),
                     new Feature("cache-details-08", "Wegpunkte mit Koordinaten, Kommentar und Entfernung anzeigen", true),
                     new Feature("cache-details-09", "Korrigierte Koordinaten anzeigen", true),
                     new Feature("cache-details-10", "Wegpunkt als Ziel auswählen", true),
@@ -170,7 +172,8 @@ public final class FeatureCatalog {
                     new Feature("bedienung-10", "Sprache wählen (Cachebox: acht Sprachen, iCachebox nur Deutsch)", false),
                     new Feature("bedienung-11", "Englische Maßeinheiten (Meilen, Fuß)", false),
                     new Feature("bedienung-12", "Hilfe in der App", false),
-                    new Feature("bedienung-13", "Funktionsumfang wählen: Standard, Erweitert oder Expert", true))));
+                    new Feature("bedienung-13", "Funktionsumfang wählen: Standard, Erweitert oder Expert", true),
+                    new Feature("bedienung-14", "Notizen, Funde, Favoriten, korrigierte Koordinaten und eigene Wegpunkte über iCloud auf mehreren Geräten abgleichen", true))));
 
     public static Set<String> openIds() {
         return SECTIONS.stream().flatMap(section -> section.features().stream())

@@ -12,10 +12,15 @@ import static org.assertj.core.api.Assertions.*;
 
 class FeatureVoteStoreTest {
     @TempDir Path directory;
-    private static final String A = "aufnahmen-01";
-    private static final String B = "aufnahmen-02";
-    private static final String C = "aufnahmen-03";
-    private static final String D = "aufnahmen-04";
+    // Die Ids kommen aus dem Katalog, damit der Test nicht bricht, sobald eine Funktion gebaut und
+    // abgehakt ist und damit aus der Abstimmung fällt.
+    private static final List<String> OPEN = FeatureCatalog.SECTIONS.stream()
+            .flatMap(section -> section.features().stream())
+            .filter(feature -> !feature.done()).map(FeatureCatalog.Feature::id).limit(4).toList();
+    private static final String A = OPEN.get(0);
+    private static final String B = OPEN.get(1);
+    private static final String C = OPEN.get(2);
+    private static final String D = OPEN.get(3);
 
     @Test
     void replacementIsIdempotentAndSurvivesRestart() throws Exception {
@@ -82,7 +87,7 @@ class FeatureVoteStoreTest {
         var all = FeatureCatalog.SECTIONS.stream().flatMap(section -> section.features().stream()).toList();
         assertThat(all).extracting(FeatureCatalog.Feature::id).doesNotHaveDuplicates();
         assertThat(FeatureCatalog.openIds()).contains(A).doesNotContain("cacheliste-01");
-        assertThat(FeatureCatalog.SECTIONS.stream().filter(section -> section.title().equals("Fotos, Spoiler & Aufnahmen"))
-                .findFirst().orElseThrow().features()).noneMatch(FeatureCatalog.Feature::done);
+        assertThat(FeatureCatalog.openIds()).containsExactlyInAnyOrderElementsOf(
+                all.stream().filter(feature -> !feature.done()).map(FeatureCatalog.Feature::id).toList());
     }
 }

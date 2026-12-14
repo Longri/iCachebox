@@ -19,19 +19,21 @@ class WishVoteStoreTest {
         assertThat(open).hasSizeGreaterThanOrEqualTo(4);
         String first = open.get(0), second = open.get(1), third = open.get(2), fourth = open.get(3);
         Set<String> ballot = Set.of(first, second, third);
+        // eine offene Funktion für die Stimme der früheren Runde (Funktionen, keine Wünsche)
+        String legacy = FeatureCatalog.openIds().stream().sorted().findFirst().orElseThrow();
         String voter = UUID.randomUUID().toString();
         var store = new FeatureVoteStore(directory.toString());
         try {
-            store.save(voter, Set.of("aufnahmen-01"));
+            store.save(voter, Set.of(legacy));
             assertThat(store.wishChoices(voter)).isEmpty();
             assertThat(store.wishTotals()).isEmpty();
             store.saveWishes(voter, ballot);
             store.saveWishes(voter, ballot);
-            assertThat(store.choices(voter)).containsExactly("aufnahmen-01");
-            assertThat(store.totals()).containsExactly(entry("aufnahmen-01", 1L));
+            assertThat(store.choices(voter)).containsExactly(legacy);
+            assertThat(store.totals()).containsExactly(entry(legacy, 1L));
             assertThat(store.wishTotals()).hasSize(3).containsEntry(first, 1L);
             for (Set<String> invalid : List.of(Set.of(first, second, third, fourth),
-                    Set.of("aufnahmen-01"), Set.of("unknown"))) {
+                    Set.of(legacy), Set.of("unknown"))) {
                 assertThatThrownBy(() -> store.saveWishes(voter, invalid)).isInstanceOf(IllegalArgumentException.class);
                 assertThat(store.wishChoices(voter)).containsExactlyInAnyOrderElementsOf(ballot);
             }
@@ -43,7 +45,7 @@ class WishVoteStoreTest {
             assertThat(reopened.wishTotals()).containsExactly(entry(fourth, 1L));
             reopened.saveWishes(voter, Set.of());
             assertThat(reopened.wishTotals()).isEmpty();
-            assertThat(reopened.choices(voter)).containsExactly("aufnahmen-01");
+            assertThat(reopened.choices(voter)).containsExactly(legacy);
         } finally { reopened.close(); }
     }
 
