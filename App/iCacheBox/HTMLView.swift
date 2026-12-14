@@ -1,4 +1,6 @@
+import CacheboxCore
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 /// Shows a cache description (HTML from the GPX file). JavaScript is off; links open in Safari.
@@ -9,6 +11,8 @@ struct HTMLView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        // pictures of the description that lie on the device are asked for as `icb-image://<cache>/<file>`
+        configuration.setURLSchemeHandler(CachedImageHandler(store: .documents()), forURLScheme: Self.imageScheme)
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.dataDetectorTypes = [.link, .phoneNumber]
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -28,6 +32,40 @@ struct HTMLView: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
+
+    /// The scheme the description's own pictures are read under once they are downloaded
+    /// (`HTMLImages.offline`).
+    static let imageScheme = "icb-image"
+
+    /// Answers `icb-image://<cache code>/<file name>` out of the image folder, and nothing else: both parts
+    /// are made harmless by `CacheImageStore.fileURL(cacheCode:fileName:)`, so a description cannot reach a
+    /// file outside the pictures of a cache.
+    final class CachedImageHandler: NSObject, WKURLSchemeHandler {
+        let store: CacheImageStore
+
+        init(store: CacheImageStore) { self.store = store }
+
+        func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+            guard let url = task.request.url, let code = url.host(percentEncoded: false),
+                  let data = Self.data(store: store, code: code, path: url.path(percentEncoded: false)) else {
+                task.didFailWithError(URLError(.fileDoesNotExist))
+                return
+            }
+            let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "image/jpeg"
+            task.didReceive(URLResponse(url: url, mimeType: type, expectedContentLength: data.count,
+                                        textEncodingName: nil))
+            task.didReceive(data)
+            task.didFinish()
+        }
+
+        func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+
+        static func data(store: CacheImageStore, code: String, path: String) -> Data? {
+            let name = path.hasPrefix("/") ? String(path.dropFirst()) : path
+            guard let file = store.fileURL(cacheCode: code, fileName: name) else { return nil }
+            return try? Data(contentsOf: file)
+        }
+    }
 
     /// Wraps the description into a page that follows the system font, size and dark mode.
     static func page(_ body: String) -> String {

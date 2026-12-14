@@ -11,8 +11,10 @@ import Observation
 /// got and can stop it at any moment, the requests run strictly one after the other with a short pause
 /// between them, and the page is read once for everything - no second pass later for the hint or the logs.
 ///
-/// Logs and images are not fetched here (that would double the requests); "Cache aktualisieren" on a
-/// single cache still does that.
+/// Logs are not fetched here (that would double the requests); "Cache aktualisieren" on a single cache still
+/// does that. The pictures are fetched only if the user ticks it (`includesImages`): the spoilers of the
+/// listing and the images the description points at, one after another, so a tour can be read without a
+/// network. Each picture is a request of its own, which is why it is off until asked for.
 @MainActor
 @Observable
 final class ListRefresh {
@@ -29,6 +31,9 @@ final class ListRefresh {
         var premiumOnly = 0
         /// Caches whose page could not be read; the run goes on.
         var failed = 0
+        /// Pictures that were fetched, and those that did not come (the run goes on).
+        var images = 0
+        var imagesFailed = 0
         var started = Date()
 
         var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
@@ -48,6 +53,12 @@ final class ListRefresh {
     var errorMessage: String?
     /// The sheet with the progress bar is up.
     var isShowing = false
+
+    /// Whether a run also fetches the pictures of every cache. Remembered, but off to begin with: a list of
+    /// hundreds of caches then means thousands of requests and a lot of room on the phone.
+    var includesImages: Bool = UserDefaults.standard.bool(forKey: "listRefresh.images") {
+        didSet { UserDefaults.standard.set(includesImages, forKey: "listRefresh.images") }
+    }
 
     private var task: Task<Void, Never>?
 
@@ -88,27 +99,57 @@ final class ListRefresh {
     private func run(codes: [String], list: URL, account: GeocachingWebAccount) async {
         var stopped: String?
         var failedInARow = 0
-        for code in codes {
+        let withImages = includesImages
+        caches: for code in codes {
             if Task.isCancelled { break }
             progress?.code = code
             do {
                 try account.check()
                 let fetched = try await account.provider.fetchPage(cacheCode: code, includeSpoilers: true)
                 let store = account.images
-                let written = try await Task.detached(priority: .userInitiated) { () throws -> CacheRefresh.Written in
+                let (written, pending) = try await Task.detached(priority: .userInitiated) {
+                    () throws -> (CacheRefresh.Written, [CacheImage]) in
                     let database = try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL)
                     let written = try CacheRefresh.write(fetched.listing, overview: fetched.overview,
                                                          code: code, into: database)
-                    // the spoilers of the listing are noted; the files themselves are not fetched here
+                    // the spoilers of the listing and the pictures of the description are noted; their files
+                    // are fetched below, and only if the user asked for them
                     for file in try database.replaceImages(fetched.spoilers, cacheCode: code, kind: .spoiler) {
                         store.delete(fileName: file, cacheCode: code)
                     }
-                    return written
+                    for file in try database.noteDescriptionImages(cacheCode: code) {
+                        store.delete(fileName: file, cacheCode: code)
+                    }
+                    let missing = try database.images(cacheCode: code).filter { $0.kind != .log && !$0.isDownloaded }
+                    return (written, missing)
                 }.value
                 failedInARow = 0
                 progress?.name = fetched.overview.name ?? ""
                 if !written.overview.isEmpty || written.description || written.hint || written.waypoints > 0 {
                     progress?.changed += 1
+                }
+                if withImages {
+                    for image in pending {
+                        if Task.isCancelled { break }
+                        do {
+                            let fileName = try await CacheRefresh.fetchFile(image, account: account, store: store)
+                            try await Task.detached(priority: .utility) {
+                                try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL)
+                                    .setImageFile(fileName, id: image.id, cacheCode: image.cacheCode)
+                            }.value
+                            progress?.images += 1
+                        } catch {
+                            // a picture that will not come must not stop the rest - unless the server says no
+                            if let error = error as? GCWebError, error.isSessionExpired || error == .forbidden
+                                || Self.isRateLimit(error) {
+                                account.handle(error)
+                                stopped = error.localizedDescription
+                                break caches
+                            }
+                            progress?.imagesFailed += 1
+                        }
+                        if !Task.isCancelled { try? await Task.sleep(for: Self.pause) }
+                    }
                 }
             } catch let error as GCWebError where error == .premiumOnly {
                 progress?.premiumOnly += 1
@@ -161,6 +202,8 @@ final class ListRefresh {
         if progress.failed > 0 {
             parts.append("\(progress.failed) Fehler")
         }
+        if progress.images > 0 { parts.append("\(progress.images) Bild\(progress.images == 1 ? "" : "er")") }
+        if progress.imagesFailed > 0 { parts.append("\(progress.imagesFailed) Bilder nicht geladen") }
         if cancelled && !stopped { parts.append("abgebrochen") }
         return parts.joined(separator: ", ")
     }

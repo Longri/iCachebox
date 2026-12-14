@@ -14,6 +14,8 @@ final class SelectedCacheDetails {
         var trackables: [Trackable]
         /// Images of the listing (Cachebox: spoiler).
         var spoilers: [CacheImage] = []
+        /// Images the description points at; the downloaded ones are shown from the device.
+        var descriptionImages: [CacheImage] = []
         /// Images of the logs, by log id.
         var logImages: [String: [CacheImage]] = [:]
         /// When the logs were last fetched from geocaching.com.
@@ -43,6 +45,7 @@ final class SelectedCacheDetails {
                            logs: (try? database.logs(cacheCode: code)) ?? [],
                            trackables: (try? database.trackables(cacheCode: code)) ?? [],
                            spoilers: (try? database.images(cacheCode: code, kind: .spoiler)) ?? [],
+                           descriptionImages: (try? database.images(cacheCode: code, kind: .description)) ?? [],
                            logImages: (try? database.logImages(cacheCode: code)) ?? [:],
                            logsUpdated: updated.map { Date(timeIntervalSince1970: $0) })
         }.value
@@ -227,7 +230,9 @@ struct CacheDetailView: View {
                 if !cache.attributes.isEmpty { CacheAttributeIcons(attributes: cache.attributes) }
                 if !descriptionHTML(cache).isEmpty {
                     Divider()
-                    HTMLView(html: descriptionHTML(cache), height: $descriptionHeight)
+                    HTMLView(html: HTMLImages.offline(descriptionHTML(cache), images: details.descriptionImages,
+                                                      base: CacheDatabase.imageBase, scheme: HTMLView.imageScheme),
+                             height: $descriptionHeight)
                         .frame(height: descriptionHeight)
                 }
             }

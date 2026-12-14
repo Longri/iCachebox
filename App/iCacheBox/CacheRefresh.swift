@@ -15,6 +15,8 @@ final class CacheRefresh {
         var newLogs = 0
         var logImages = 0
         var spoilers = 0
+        /// Images the description points at (`HTMLImages`).
+        var descriptionImages = 0
         var downloaded = 0
         var failedDownloads = 0
         /// What the listing added that the cache did not have before - a cache out of the search has none
@@ -40,7 +42,7 @@ final class CacheRefresh {
             if trackables > 0 {
                 parts.append("\(trackables) Trackable\(trackables == 1 ? "" : "s")")
             }
-            let images = logImages + spoilers
+            let images = logImages + spoilers + descriptionImages
             if images > 0 { parts.append("\(images) Bild\(images == 1 ? "" : "er")") }
             if downloaded > 0 { parts.append("\(downloaded) heruntergeladen") }
             if failedDownloads > 0 { parts.append("\(failedDownloads) nicht geladen") }
@@ -98,7 +100,7 @@ final class CacheRefresh {
                                   spoilers: fetched.spoilers.count)
             let images = account.images
             let written = try await Task.detached(priority: .userInitiated) {
-                () throws -> (newLogs: Int, listing: Written, pending: [CacheImage]) in
+                () throws -> (newLogs: Int, listing: Written, descriptionImages: Int, pending: [CacheImage]) in
                 let database = try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL)
                 let known = Set(try database.logs(cacheCode: code).map(\.id))
                 let newLogs = fetched.logs.filter { !known.contains($0.id) }.count
@@ -113,13 +115,20 @@ final class CacheRefresh {
                 for file in try database.replaceImages(fetched.spoilers, cacheCode: code, kind: .spoiler) {
                     images.delete(fileName: file, cacheCode: code)
                 }
+                // the pictures the description points at, so that it can be read without a network
+                for file in try database.noteDescriptionImages(cacheCode: code) {
+                    images.delete(fileName: file, cacheCode: code)
+                }
                 try database.setInfo(CacheRefresh.updatedKey(code), String(Date().timeIntervalSince1970))
-                return (newLogs, listing, try database.images(cacheCode: code).filter { !$0.isDownloaded })
+                let all = try database.images(cacheCode: code)
+                return (newLogs, listing, all.filter { $0.kind == .description }.count,
+                        all.filter { !$0.isDownloaded })
             }.value
             summary.newLogs = written.newLogs
             summary.description = written.listing.description
             summary.hint = written.listing.hint
             summary.waypoints = written.listing.waypoints
+            summary.descriptionImages = written.descriptionImages
             summary.overview = written.listing.overview
             let pending = written.pending
 
@@ -162,7 +171,7 @@ final class CacheRefresh {
             if Task.isCancelled { break }
             phase = .images(done: index, total: images.count)
             do {
-                let fileName = try await account.provider.download(image, into: store)
+                let fileName = try await Self.fetchFile(image, account: account, store: store)
                 try await Task.detached(priority: .utility) {
                     try CacheDatabase(url: list, userDataURL: CacheListModel.userDataURL).setImageFile(fileName, id: image.id,
                                                               cacheCode: image.cacheCode)
@@ -178,6 +187,21 @@ final class CacheRefresh {
             }
         }
         return (done, failed)
+    }
+
+    /// Images out of a description come from whatever server the owner chose, so they never go through
+    /// the signed-in session (it would hand the cookie of geocaching.com to a stranger): they have a
+    /// client of their own with no cookie, `https` only and a size limit. Everything else lies on
+    /// geocaching.com and goes through the session.
+    private static let descriptionFetcher = CacheImageFetcher()
+
+    static func fetchFile(_ image: CacheImage, account: GeocachingWebAccount,
+                          store: CacheImageStore) async throws -> String {
+        if image.kind == .description {
+            guard let url = URL(string: image.url) else { throw GCWebError.parserChanged("Bildadresse") }
+            return try store.save(try await descriptionFetcher.fetch(url), for: image)
+        }
+        return try await account.provider.download(image, into: store)
     }
 
     /// What the page added to the cache in the list.

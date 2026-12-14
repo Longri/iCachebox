@@ -322,7 +322,8 @@ angemeldet bist (siehe oben).
 
 **Bilder gleich mitladen** in **Sonstiges › Einstellungen › geocaching.com** holt die Bilder zusammen mit den
 Logs. Schaltest du es aus, kommt ein Bild erst auf das Gerät, wenn du es öffnest – praktisch, wenn du unterwegs
-sparsam mit dem Mobilfunk umgehen willst.
+sparsam mit dem Mobilfunk umgehen willst. Das gilt für **Cache aktualisieren**; für eine ganze Liste auf
+einmal gibt es im Dialog **Liste aktualisieren** den eigenen Schalter **Bilder mitladen** (siehe unten).
 
 #### Cache aktualisieren
 
@@ -375,11 +376,24 @@ Geholt und gespeichert wird alles, was auf der Seite eines Caches steht: Favorit
 (deaktiviert, archiviert), Typ, Größe, Schwierigkeit und Gelände, Owner, Versteckdatum, Koordinaten
 (auch die auf geocaching.com korrigierten), ob du ihn gefunden hast, deine dort hinterlegte Notiz,
 Beschreibung, Hinweis, Wegpunkte und die Spoilerbilder. Ein zweiter Durchlauf für dieselben Angaben ist also
-nicht nötig; nur Logs und die Bilddateien selbst bleiben beim einzelnen **Cache aktualisieren**.
+nicht nötig; nur die Logs bleiben beim einzelnen **Cache aktualisieren**, die Bilddateien holt auf Wunsch
+**Bilder mitladen** (siehe unten).
 
 Während es läuft, zeigt ein Balken „97 von 301“, den Cache, der gerade geholt wird, und die verbleibende
 Zeit. **Abbruch** hält an – was bis dahin geholt wurde, ist schon gespeichert. Am Ende steht eine Zeile wie
 „301 Caches geladen, 46 geändert“.
+
+**Bilder mitladen** holt zusätzlich die Spoilerbilder und die Bilder aus der Beschreibung auf das iPhone,
+damit sich die Caches später ohne Netz lesen lassen – genau das Richtige für eine Tour im Funkloch, die du
+zu Hause im WLAN vorbereitest. Jedes Bild ist eine eigene Anfrage und braucht Platz, der Lauf dauert damit
+deutlich länger; die Schätzung im Dialog nennt es („… plus Bilder“). Am Ende steht die Zahl der geladenen
+Bilder in der Zeile, und was nicht kam (ein Bild, das es nicht mehr gibt, oder ein Server, der nicht
+antwortet), wird gezählt: „2 Bilder nicht geladen“. Die Wahl bleibt für den nächsten Lauf stehen.
+
+Die Bilder aus der Beschreibung kommen von den Seiten, auf die der Owner sie gelegt hat – oft nicht
+geocaching.com. Deshalb gehen dafür **keine** Zugangsdaten hinaus: iCacheBox holt sie ohne dein
+geocaching.com-Cookie, nur über `https`, nur von öffentlichen Adressen und nicht mehr als 12 MB je Bild
+(höchstens 60 je Cache). Danach zeigt die Beschreibung sie vom Gerät, auch ohne Netz.
 
 Ein Hinweis zur Geduld: geocaching.com hat dafür keine Sammelabfrage, jeder Cache ist eine eigene
 Anfrage. Darum lässt iCacheBox zwischen zwei Anfragen eine Pause, rechne also mit etwa einer
@@ -407,7 +421,10 @@ Ein Tipp auf eine Vorschau zeigt das Bild groß:
 Die Bilder aus dem Listing landen in der Ansicht **Spoiler**, mit dem Titel, den der Owner ihnen gegeben hat.
 Auch sie öffnen sich mit einem Tipp.
 
-Einmal geholt, liegen alle Bilder auf dem iPhone und sind auch ohne Netz da.
+Einmal geholt, liegen alle Bilder auf dem iPhone und sind auch ohne Netz da – auch die Bilder in der
+Beschreibung des Caches, die der Owner mitten in den Text gesetzt hat. Fehlt eines, weil es nie geladen
+wurde, zeigt die Beschreibung die Lücke, solange du kein Netz hast; **Cache aktualisieren** oder **Liste
+aktualisieren** mit **Bilder mitladen** holt es nach.
 
 ### Wegpunkt als Ziel wählen
 
@@ -505,6 +522,34 @@ Unten hast du die Wahl:
 
 Ein **Gefunden**-Log markiert den Cache in der Liste als gefunden, auch wenn es noch als Entwurf liegt.
 Löschst du den Entwurf wieder, nimmt iCacheBox den Fund zurück.
+
+### Log-Vorlagen
+
+![Log-Vorlagen](bilder/log-vorlagen.png)
+
+Wer jeden Fund gleich beginnt, schreibt ihn nicht jedes Mal neu. Unter **Sonstiges › Einstellungen › Loggen ›
+Log-Vorlagen** steht für **Gefunden**, **Nicht gefunden** und **Notiz und Sonstiges** (Wartung, Aktiviert,
+Deaktiviert …) je ein Text, mit dem ein neues Log beginnt. Darin darfst du Platzhalter benutzen:
+
+| Platzhalter | wird zu |
+|---|---|
+| `##date##` | dem Datum des Logs |
+| `##time##` | der Uhrzeit jetzt |
+| `##datetime##` | Datum und Uhrzeit |
+| `##finds##` | der Fundzahl dieses Funds |
+| `##owner##` | dem Owner des Caches |
+| `##cache##` | dem Namen des Caches |
+| `##code##` | dem GC-Code |
+| `##user##` | deinem Namen auf geocaching.com |
+
+Unter jedem Feld steht **So sieht es aus** – die Vorlage mit Beispielwerten. Was kein Platzhalter ist, bleibt
+wie getippt; ein Text ohne Inhalt heißt: Das Log beginnt leer. Auch der **Schnell-Entwurf** nimmt die Vorlage
+gleich mit.
+
+Im Log selbst holt **Vorlage** über dem Text eine Vorlage nachträglich herein, zum Beispiel wenn aus einem Fund
+doch ein „Nicht gefunden“ wird: Ist der Text leer, ersetzt sie ihn, sonst hängt sie sich in einer neuen Zeile
+an. Das Menü zeigt nur die Vorlagen, die du ausgefüllt hast. Die Vorlagen gehören zu den Dingen, die der
+iCloud-Abgleich auf deine anderen Geräte bringt.
 
 ### Bilder zum Log
 

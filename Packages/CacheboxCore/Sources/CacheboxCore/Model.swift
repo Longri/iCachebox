@@ -277,9 +277,10 @@ public struct CacheLog: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Where an image belongs: at one log, or at the cache listing (Cachebox: spoiler; c:geo `Image.ImageCategory`).
+/// Where an image belongs: at one log, at the cache listing (Cachebox: spoiler; c:geo `Image.ImageCategory`),
+/// or inside the description text, where the HTML points at it (`HTMLImages`).
 public enum CacheImageKind: String, Codable, Sendable, CaseIterable {
-    case log, spoiler
+    case log, spoiler, description
 }
 
 /// One image of a cache: a log image or a spoiler/listing image.

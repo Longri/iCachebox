@@ -71,7 +71,42 @@ extension AppState {
             // Cachebox: a cache that is not found yet raises the find count by one
             draft.foundNumber = cache.isFound ? drafts.foundCount : drafts.foundCount + 1
         }
+        // the text the user chose for this kind of log; empty if there is none
+        draft.text = renderedLogTemplate(LogTemplateKind(for: type), for: draft)
         return draft
+    }
+
+    // MARK: - Templates
+
+    /// The text of a template as the user wrote it, placeholders and all. Empty if there is none. The
+    /// texts lie in the user's settings, so they travel to the other devices with the sync.
+    func logTemplate(_ kind: LogTemplateKind) -> String {
+        guard let userData = lists.userData, let text = try? userData.setting(kind.settingKey) else { return "" }
+        return text
+    }
+
+    /// An empty text takes the template away again (`nil` is a value of its own that the sync carries).
+    func setLogTemplate(_ text: String, kind: LogTemplateKind) {
+        let stored = logTemplate(kind)
+        guard text != stored else { return }
+        try? lists.userData?.setSetting(text.isEmpty ? nil : text, key: kind.settingKey)
+    }
+
+    /// What a template says for this log: its placeholders filled with the cache, the day of the log, the
+    /// find number and the name on geocaching.com.
+    func renderedLogTemplate(_ kind: LogTemplateKind, for draft: LogDraft) -> String {
+        let template = logTemplate(kind)
+        guard !template.isEmpty else { return "" }
+        let owner = lists.caches.first { $0.code == draft.cacheCode }?.owner ?? ""
+        return LogTemplate.render(template, LogTemplateContext(
+            date: draft.date, finds: draft.foundNumber, owner: owner, cacheName: draft.cacheName,
+            cacheCode: draft.cacheCode, user: web.username ?? ""))
+    }
+
+    /// Made-up cache data for the preview on the settings page.
+    var sampleTemplateContext: LogTemplateContext {
+        LogTemplateContext(finds: drafts.foundCount + 1, owner: "Owner", cacheName: "Name des Caches",
+                           cacheCode: "GC12345", user: web.username ?? "Dein Name")
     }
 
     /// Saves a log and, if asked for, posts it right away (Cachebox `afterEdit` with its `SaveMode`).

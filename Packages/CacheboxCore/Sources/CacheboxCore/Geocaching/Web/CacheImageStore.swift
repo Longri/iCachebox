@@ -28,6 +28,14 @@ public struct CacheImageStore: Sendable {
         return folder(for: image.cacheCode).appending(path: fileName)
     }
 
+    /// The file of a downloaded image by cache code and file name, for a request that comes from outside
+    /// (the web view asks for `icb-image://<code>/<file>`): both parts are made harmless first, and a file
+    /// that is not there answers `nil`.
+    public func fileURL(cacheCode: String, fileName: String) -> URL? {
+        let url = folder(for: cacheCode).appending(path: safeFile(fileName))
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
     public func exists(_ image: CacheImage) -> Bool {
         guard let url = fileURL(image) else { return false }
         return FileManager.default.fileExists(atPath: url.path)

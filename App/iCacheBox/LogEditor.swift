@@ -21,7 +21,8 @@ enum LogSaveMode {
 ///
 /// Deviations from Cachebox: there is no "GCDraft" button, because geocaching.com's own API takes drafts and
 /// the website does not (`GCWebLog`); the find number can be corrected here, where Cachebox only shows it;
-/// and the text templates of Cachebox (`FoundTemplate`, "aus den Notizen", "aus einer Datei") are not built.
+/// and of the text templates of Cachebox only the settings texts are built (`LogTemplate`), not "aus den
+/// Notizen" and "aus einer Datei".
 struct LogEditor: View {
     let request: LogDraftEditRequest
     /// Whether posting is possible at all (signed in to geocaching.com, cache from there).
@@ -171,9 +172,13 @@ struct LogEditor: View {
 
     private var textEditor: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Logtext")
-                .font(.footnote)
-                .foregroundStyle(Color.black.opacity(0.62))
+            HStack {
+                Text("Logtext")
+                    .font(.footnote)
+                    .foregroundStyle(Color.black.opacity(0.62))
+                Spacer()
+                templateMenu
+            }
             TextEditor(text: $draft.text)
                 .focused($textFocused)
                 .font(.body)
@@ -190,6 +195,31 @@ struct LogEditor: View {
                         }
                 }
         }
+    }
+
+    /// "Vorlage": brings one of the templates the user wrote into the text - in place of an empty text, or
+    /// below what is already there. Not shown if there is none (Mehr › Einstellungen › Log-Vorlagen).
+    @ViewBuilder
+    private var templateMenu: some View {
+        let kinds = LogTemplateKind.allCases.filter { !state.logTemplate($0).isEmpty }
+        if !kinds.isEmpty {
+            Menu {
+                ForEach(kinds) { kind in
+                    Button(kind.title) { insertTemplate(kind) }
+                }
+            } label: {
+                Label("Vorlage", systemImage: "text.badge.plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.black)
+            }
+        }
+    }
+
+    private func insertTemplate(_ kind: LogTemplateKind) {
+        let text = state.renderedLogTemplate(kind, for: draft)
+        guard !text.isEmpty else { return }
+        draft.text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? text : draft.text.trimmingCharacters(in: .newlines) + "\n" + text
     }
 
     /// How many pictures still have to go to geocaching.com. One that is already there (it carries its

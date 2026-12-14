@@ -100,7 +100,13 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `fetch` ohnehin holt – also ohne zusätzliche Anfrage; `element(id:)` zählt die Verschachtelung, statt
     wie c:geo bis zum nächsten `</span>` zu lesen, die Wegpunkttabelle wird über die Form der Zellen
     gelesen, `waypointType` nimmt den `alt`-Text, sonst den Dateinamen des Symbols), `CacheImageStore.swift`
-    (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`)
+    (`Documents/Images/<GC-Code>/<sha256 der URL>.<Endung>`, `fileURL(cacheCode:fileName:)` für den Offline-Handler),
+    `HTMLImages.swift` (liest die `<img>` einer Beschreibung, löst die Adressen auf, schreibt sie für die
+    Offline-Anzeige auf `icb-image://` um; `CacheDatabase.noteDescriptionImages`), `CacheImageFetcher.swift`
+    (lädt Bilder fremder Server **ohne** das geocaching.com-Cookie: nur https, keine privaten Adressen, 12 MB,
+    Magic-Bytes-Prüfung)
+  - `LogTemplate.swift` (Log-Vorlagen mit Platzhaltern `##date##` …, `LogTemplateKind`/`LogTemplateContext`,
+    `LogTemplate.render`; nicht in Cachebox)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
     (`GeocachingEndToEndTests.swift`, `TinyHTTPServer` auf 127.0.0.1)
@@ -1380,6 +1386,41 @@ und Bilder laden" statt „Pocket Queries, Logs und Bilder". Dabei zwei veraltet
 wurde, erfährst du so auch nicht" stimmt seit „Liste aktualisieren" nicht mehr. An der Website ist nichts
 geändert: ihr Funktionskatalog vergleicht mit Cachebox für Android und führt die API-Funktionen zu Recht
 als offen.
+
+Beschreibungsbilder und Bilder für die ganze Liste vorladen (seit 14.12.2026, nicht in Cachebox – Wunsch des
+Nutzers; Website `cacheliste-22`, „Touren offline vorbereiten“): Im Dialog „Liste aktualisieren“ lädt der Schalter
+„Bilder mitladen“ (UserDefaults `listRefresh.images`, Standard aus) zusätzlich Spoilerbilder und die Bilder aus
+der Beschreibung (`CacheImageKind.description`, höchstens 60 je Cache); „Cache aktualisieren“ holt die
+Beschreibungsbilder ebenfalls mit. Die Beschreibung zeigt sie danach offline: `CacheDetailView` schreibt die
+`src` über `HTMLImages.offline` auf `icb-image://<GC-Code>/<Datei>` um, `HTMLView.CachedImageHandler`
+(`WKURLSchemeHandler`) liest sie aus `Documents/Images`; was nicht geladen ist, bleibt bei der Originaladresse.
+**Sicherheitsentscheidung:** `GCWebSession.data(for:)` schickt das Sitzungs-Cookie an jede Adresse, Beschreibungsbilder
+liegen aber auf Servern, die der Owner wählt – deshalb laufen sie über `CacheImageFetcher` (eigene
+`URLSession`, kein Cookie-Speicher, nur https, localhost/.local/private IPv4/IPv6-Literale gesperrt, Umleitungen
+werden gegen dieselbe Regel geprüft). Der Lauf stoppt bei abgelaufener Sitzung, 403 oder 429, zählt
+nicht geladene Bilder und meldet sie. Abweichung: Cachebox lädt Spoiler nur über die API; der GPX-Import selbst lädt nichts
+vor (er hat keine Sitzung). Geprüft: 375 Tests im Paket (HTML-Parser, Adressregeln, Fetcher über echtes HTTP
+gegen `TinyHTTPServer`: kein Cookie, 404, zu groß, kein Bild, Umleitung ins private Netz), und im Simulator
+gegen einen lokalen Fake-Server statt geocaching.com (temporäre `GeocachingKeys.plist` mit `WebBaseURL`, danach
+gelöscht): Lauf über zwei Caches mit Bildern – „2 Caches geladen, 2 geändert, 4 Bilder, 2 Bilder nicht
+geladen“; der Spoiler kam über die Sitzung (der Fake-Server sah das Cookie), von den zwei Beschreibungsbildern
+kam das öffentliche (Wikimedia, 224 KB) auf die Platte – der Fake-Server sah dafür keine Anfrage –, das
+unerreichbare `.invalid` zählt als nicht geladen, und eine Beschreibung mit einer unerreichbaren
+Bildadresse zeigt das Bild aus `Documents/Images`. Nicht geprüft: echtes geocaching.com, sehr große
+Listen (Dauer, Speicher), Bilder in Premium-Caches, iPad, VoiceOver, echtes Gerät.
+
+Log-Vorlagen (seit 14.12.2026, nicht in Cachebox; Website `loggen-07`): Mehr › Einstellungen › Loggen ›
+Log-Vorlagen – je ein Text für Gefunden, Nicht gefunden und Sonstiges, mit den Platzhaltern `##date##`,
+`##time##`, `##datetime##`, `##finds##`, `##owner##`, `##cache##`, `##code##`, `##user##` (unbekannte und
+einzelne `##` bleiben stehen). Ein neues Log (auch der Schnell-Entwurf) beginnt mit der ausgefüllten Vorlage;
+im Editor holt „Vorlage“ sie nachträglich herein (ersetzt einen leeren Text, hängt sonst an). Gespeichert wird
+in der `settings`-Tabelle der `UserDatabase` (`logTemplate.<found|notFound|other>`), reist also mit dem
+iCloud-Abgleich. Geprüft: Tests zu `LogTemplate.render` (Groß-/Kleinschreibung, unbekannte Platzhalter,
+`###owner###`), im Simulator Einstellungsseite, vorausgefülltes Log und Vorlagen-Menü. Nicht geprüft: Tippen
+in den Editoren der Einstellungsseite (der Simulator verweigert das Einfügen, die Texte kamen per SQLite in die
+Datenbank), Schnell-Entwurf mit Vorlage, Abgleich der Vorlagen über iCloud, iPad, VoiceOver, echtes Gerät.
+Anleitung (neuer Abschnitt „Log-Vorlagen“, `log-vorlagen.png`, `liste-aktualisieren.png` erneuert) und Website
+nachgezogen.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

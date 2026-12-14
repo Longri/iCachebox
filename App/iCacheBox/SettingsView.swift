@@ -36,6 +36,17 @@ struct SettingsView: View {
                              + "spüren. Auf dem iPad bleibt es still – dort fehlt die Technik dafür.")
             CacheboxDivider().cacheboxListDivider()
 
+            CacheboxListText("Loggen", isHeader: true)
+            NavigationLink {
+                LogTemplatesView().cacheboxArrival()
+            } label: {
+                Label("Log-Vorlagen", systemImage: "text.badge.plus")
+            }
+            .cacheboxListRow(index: 1)
+            CacheboxListText("Texte mit Platzhaltern, mit denen ein neues Log beginnt – für Fund, "
+                             + "Nicht gefunden und alles andere.")
+            CacheboxDivider().cacheboxListDivider()
+
             CacheboxListText("Funktionsumfang", isHeader: true)
             Picker(selection: $app.featureLevel) {
                 ForEach(FeatureLevel.allCases) { level in
@@ -87,7 +98,9 @@ struct SettingsView: View {
                     Label("Bilder gleich mitladen", systemImage: "photo.on.rectangle")
                 }
                 .cacheboxListRow(index: 4)
-                CacheboxListText("Aus geholt iCacheBox ein Bild erst, wenn du es öffnest.")
+                CacheboxListText("An: „Cache aktualisieren“ lädt auch die Bilder gleich auf das Gerät – die "
+                                 + "Spoiler und die Bilder aus der Beschreibung. Aus: ein Bild kommt erst, wenn "
+                                 + "du es öffnest. Für eine ganze Liste auf einmal: „Liste aktualisieren“.")
             }
             CacheboxDivider().cacheboxListDivider()
             CacheboxListText("Annäherung", isHeader: true)

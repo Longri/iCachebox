@@ -71,7 +71,7 @@ struct ListRefreshView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Holt von geocaching.com, was auf der Seite jedes Caches steht: Favoritenpunkte, "
                  + "Status, Größe, D/T, Owner, Koordinaten, Beschreibung, Hinweis und Wegpunkte. "
-                 + "Logs und Bilder kommen weiter einzeln über „Cache aktualisieren“.")
+                 + "Die Logs kommen weiter einzeln über „Cache aktualisieren“.")
                 .font(.subheadline)
                 .foregroundStyle(Color(white: 0.15))
                 .fixedSize(horizontal: false, vertical: true)
@@ -88,6 +88,23 @@ struct ListRefreshView: View {
                 }
             }
             .frame(height: 50)
+            Button {
+                refresh.includesImages.toggle()
+            } label: {
+                CacheboxToggleLabel(title: "Bilder mitladen", isOn: refresh.includesImages)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(CacheboxButtonStyle())
+            .frame(height: 50)
+            .accessibilityAddTraits(refresh.includesImages ? .isSelected : [])
+            Text(refresh.includesImages
+                 ? "Lädt auch die Spoilerbilder und die Bilder aus der Beschreibung auf das Gerät, damit sich "
+                   + "die Caches ohne Netz lesen lassen. Jedes Bild ist eine eigene Anfrage und braucht Platz – "
+                   + "bei vielen Caches dauert der Lauf deutlich länger."
+                 : "Ohne Haken bleiben die Bilder online; ohne Netz fehlen sie dann in der Beschreibung.")
+                .font(.footnote)
+                .foregroundStyle(Color(white: 0.3))
+                .fixedSize(horizontal: false, vertical: true)
             Text(estimate)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color(white: 0.08))
@@ -111,6 +128,7 @@ struct ListRefreshView: View {
         guard count > 0 else { return "Kein Cache ausgewählt." }
         let seconds = Double(count) * Self.secondsPerCache
         return "\(count) Cache\(count == 1 ? "" : "s") – etwa \(Self.duration(seconds))"
+            + (refresh.includesImages ? " plus Bilder" : "")
     }
 
     /// A page plus the pause: measured against the test server it is well under a second, over mobile data
