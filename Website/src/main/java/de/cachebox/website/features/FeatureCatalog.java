@@ -68,7 +68,10 @@ public final class FeatureCatalog {
                     new Feature("karte-25", "Wegpunkt in der Kartenmitte anlegen", true),
                     new Feature("karte-26", "Ort oder Adresse suchen und auf der Karte anzeigen", false),
                     new Feature("karte-27", "Live-Karte: Caches beim Verschieben über die Geocaching-API nachladen", false),
-                    new Feature("karte-28", "Route zum Ziel berechnen und als Track anzeigen", false))),
+                    new Feature("karte-28", "Route zum Ziel berechnen und als Track anzeigen", false),
+                    new Feature("karte-29", "Kartendarstellung auf 125, 150 oder 200 % vergrößern, ohne Detail zu verlieren", true),
+                    new Feature("karte-30", "Ortsnamen bleiben bei gedrehter Karte waagerecht, Straßennamen stehen nie kopfüber", true),
+                    new Feature("karte-31", "Ausrichtung nach Kompass gedämpft: kein Zittern, Karte und Pfeil folgen ruhig", true))),
             new Section("compass.png", "Kompass & Navigation",
                     "Der Kompass wie in Cachebox: Pfeil und Entfernung zum gewählten Cache, dazu Koordinaten, Schwierigkeit, Gelände und Attribute, auf Wunsch Sonne und Mond. Die Route dorthin plant Apple Karten.", List.of(
                     new Feature("navigation-01", "Kompassansicht mit Pfeil und Entfernung zum Ziel", true),
@@ -121,7 +124,7 @@ public final class FeatureCatalog {
                     new Feature("solver-01", "Solver: Formeln mit Variablen und Funktionen, fehlende Variablen einfügen", true),
                     new Feature("solver-02", "Solver 2: Zeilen bearbeiten, Ergebnis als Wegpunkt oder Kartenmitte", true))),
             new Section("trackListIcon.png", "Tracks",
-                    "Wege aufzeichnen, GPX-Tracks laden und auf der Karte anzeigen.", List.of(
+                    "Wege als GPX aufzeichnen und auf der Karte anzeigen. Fremde Tracks laden und eigene erzeugen folgt noch.", List.of(
                     new Feature("tracks-01", "Track aufzeichnen: Start, Pause, Stopp, Punktabstand, Start mit der App", true),
                     new Feature("tracks-02", "GPX-Tracks laden, auch automatisch beim Start", false),
                     new Feature("tracks-03", "Tracks erzeugen: Punkt zu Punkt, Projektion, Kreis", false),
@@ -173,7 +176,8 @@ public final class FeatureCatalog {
                     new Feature("bedienung-11", "Englische Maßeinheiten (Meilen, Fuß)", false),
                     new Feature("bedienung-12", "Hilfe in der App", false),
                     new Feature("bedienung-13", "Funktionsumfang wählen: Standard, Erweitert oder Expert", true),
-                    new Feature("bedienung-14", "Notizen, Funde, Favoriten, korrigierte Koordinaten und eigene Wegpunkte über iCloud auf mehreren Geräten abgleichen", true))));
+                    new Feature("bedienung-14", "Notizen, Funde, Favoriten, korrigierte Koordinaten und eigene Wegpunkte über iCloud auf mehreren Geräten abgleichen", true),
+                    new Feature("bedienung-15", "Haptik der Knöpfe in vier Stufen einstellen", true))));
 
     public static Set<String> openIds() {
         return SECTIONS.stream().flatMap(section -> section.features().stream())

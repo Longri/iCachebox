@@ -11,11 +11,11 @@ Unten sitzen wie in Cachebox fünf Knöpfe. Jeder gehört zu einem Bereich mit m
 
 | Knopf | Ansichten und Funktionen |
 | --- | --- |
-| **Cacheliste** (Stapel) | Die Caches der geöffneten Liste, sortiert nach Entfernung; Import und Listen. Außerdem **Teilen** des gewählten Caches. |
+| **Cacheliste** (Stapel) | Die Caches der geöffneten Liste, sortiert nach Entfernung; Import und Listen. Außerdem **Teilen** des gewählten Caches, der **Parkplatz** und – nach rechts gewischt – dein **Trackable**-Inventar. |
 | **Cache** (Dose) | Alles zum gewählten Cache: **Beschreibung**, **Wegpunkte**, **Logs**, **Spoiler**, dazu **Hinweis**, **Notizen** und **Im Browser öffnen**. |
 | **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Tracks** (nach links wischen), **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
-| **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, den **Solver**, später Foto und Sprachnotiz. |
-| **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
+| **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, den **Solver**; Foto, Video und Sprachnotiz folgen noch. |
+| **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, **Schnellzugriffe**, **Einstellungen**, **Hilfe** (noch leer), **Willkommensseite zeigen** und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe** und der **Parkplatz**. |
 
 Der gewählte Cache steht oben als Leiste über jeder Ansicht. Ziehst du sie herunter, erscheinen darüber die
 **Zusatzknöpfe** (mehr dazu im Abschnitt „Der gewählte Cache und die Zusatzknöpfe“).
@@ -56,6 +56,9 @@ Während du tippst (Suche, Import), verschwinden die Knöpfe hinter der Tastatur
    Richtung und Abstand zu jedem Cache.
 4. Lade unter **Sonstiges › Karten und Themes** (oder im Menü des Navigations-Knopfs) eine Offline-Karte deiner
    Gegend.
+
+Die **Willkommensseite**, die beim ersten Start erscheint, holst du unter **Sonstiges › Mehr › Willkommensseite zeigen**
+jederzeit zurück.
 
 ## Caches importieren
 
@@ -259,8 +262,8 @@ die gewählten Knöpfe:
 
 Unter **Hinzufügen** stehen die übrigen Knöpfe; ein Tipp hängt einen davon hinten an die Leiste an. Zur Wahl
 stehen die Ansichten (Cacheliste, Beschreibung, Wegpunkte, Logs, Spoiler, Karte, Kompass, Entwürfe) und die
-Funktionen Hinweis, Notizen, Schnell-Entwurf, Wegpunkt hinzufügen, Filter, Parkplatz, Taschenlampe und Logs
-hochladen. Was noch nicht gebaut ist, steht mit dem Vermerk „noch nicht gebaut“ dabei und bleibt in der Leiste
+Funktionen Hinweis, Notizen, Schnell-Entwurf, Wegpunkt hinzufügen, Filter, Parkplatz, Taschenlampe, Logs
+hochladen, Tracks, Trackables und Solver 2. Was noch nicht gebaut ist, steht mit dem Vermerk „noch nicht gebaut“ dabei und bleibt in der Leiste
 ausgegraut. Wie viel zur Wahl steht, hängt vom **Funktionsumfang** ab (siehe dort).
 
 **Cachebox-Grundbelegung** ganz unten setzt die acht Knöpfe zurück, mit denen Cachebox startet.
@@ -981,8 +984,16 @@ dem man den ganzen Text auf einmal bearbeitet, gibt es nicht; die Zeilenliste ka
 
 ![Funktionsumfang wählen](bilder/funktionsumfang.png)
 
-Unter **Sonstiges › Mehr › Einstellungen** stehen drei Dinge: der Funktionsumfang, die **Kartendarstellung**
-(siehe „Offline-Karten“) und die Annäherung (siehe unten).
+Unter **Sonstiges › Mehr › Einstellungen** stehen, von oben nach unten:
+
+- **Rückmeldung:** die Haptik der Knöpfe (siehe unten),
+- **Loggen:** die **Log-Vorlagen** (siehe „Log-Vorlagen“),
+- **Funktionsumfang:** wie viel in den Menüs steht (siehe unten),
+- **Karte:** die **Kartendarstellung** (siehe „Offline-Karten“),
+- **Abgleich über iCloud:** deine eigenen Daten auf mehreren Geräten (siehe „Abgleich über iCloud“),
+- **geocaching.com:** Pocket Queries, Logs und Bilder (siehe „Logs und Bilder von geocaching.com laden“),
+- **Tracks:** Punktabstand und Start mit der App (siehe „Tracks aufzeichnen“),
+- **Annäherung:** die Meldung kurz vor dem Ziel (siehe „Benachrichtigung bei Annäherung“).
 
 Cachebox hat viele Funktionen – mehr, als man am Anfang braucht. Unter **Funktionsumfang** stellst du darum ein,
 wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur Wahl steht:
@@ -997,6 +1008,34 @@ wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur 
 
 Die Einstellung blendet nur Menüeinträge ein und aus; an den Daten ändert sie nichts. In Cachebox gibt es dafür
 versteckte Schalter, die bestimmen, welche Einstellungen der Dialog zeigt.
+
+### Haptik der Knöpfe
+
+Unter **Rückmeldung** wählst du, wie stark ein Knopf unter dem Finger antwortet: **Aus**, **Niedrig**, **Mittel**
+(voreingestellt) oder **Stark**. Die Wahl ist gleich zu spüren. Gemeint sind die Knöpfe der grünen Seiten und Menüs;
+auch ein Tipp auf die fünf Hauptknöpfe, eine Wischgeste darüber, eine Zeile der Cacheliste und die Wahl eines
+Caches auf der Karte geben den Stoß. Auf dem iPad bleibt es still, weil ihm die Technik dafür fehlt.
+
+## Abgleich über iCloud
+
+Hast du iCacheBox auf mehr als einem Gerät, kann es **deine eigenen Daten** über deine **private iCloud** abgleichen.
+Unter **Mehr › Einstellungen › Abgleich über iCloud** schaltest du **Eigene Daten abgleichen** ein; im Auslieferungszustand
+ist es aus. Dafür muss das Gerät bei iCloud angemeldet sein, sonst steht bei **Stand** „Nicht bei iCloud angemeldet“.
+
+**Was mitgeht:** Notizen, Funde, Favoriten, korrigierte Koordinaten, deine eigenen Wegpunkte, die Zeilen des Solvers und
+die Log-Vorlagen. **Was nicht mitgeht:** Caches, Beschreibungen, Logs und Bilder – die holt jedes Gerät selbst von
+geocaching.com oder aus der GPX-Datei –, außerdem Karten, Tracks, Entwürfe und Trackables.
+
+Ändern zwei Geräte **denselben Cache**, entscheidet iCacheBox **Feld für Feld**: Schreibst du auf dem iPhone eine Notiz
+und setzt auf dem iPad den Favoriten, bleibt beides stehen. Nur wenn beide dasselbe Feld ändern, gilt die spätere
+Änderung. Die Uhr der Geräte spielt dabei keine Rolle, ein falsch gestelltes Gerät überstimmt deshalb nichts.
+
+Die Seite zeigt unter **Stand**, was gerade passiert (die Zeile blitzt grün, wenn etwas fertig geworden ist), wie viele
+Änderungen noch nicht übertragen sind und wann zuletzt abgeglichen wurde. **Jetzt abgleichen** stößt es an.
+**Von vorn abgleichen** vergisst nur, was dieses Gerät über den Server weiß, und holt alles neu – deine Daten bleiben
+dabei, hier wie in iCloud. Das ist die Antwort, wenn der Stand einmal nicht stimmt.
+
+Ausgeschaltet wird nichts gelöscht: Das Gerät hört nur auf, sich abzugleichen.
 
 ## Benachrichtigung bei Annäherung
 
@@ -1073,5 +1112,6 @@ fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), der Sol
 (der Editor für den ganzen Text – die Zeilenliste des Solvers 2 kann alles, was er kann, und ist geplant als der
 einzige Solver), GPX-Tracks **laden** und Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis), Foto, Video und
 Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
-Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
+Zusatzknöpfen schon ausgegraut an ihrem Platz. Auch die **Hilfe** unter Mehr ist noch leer; bis dahin ist diese
+Anleitung die Hilfe. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.
