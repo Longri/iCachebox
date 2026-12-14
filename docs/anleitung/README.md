@@ -14,7 +14,7 @@ Unten sitzen wie in Cachebox fünf Knöpfe. Jeder gehört zu einem Bereich mit m
 | **Cacheliste** (Stapel) | Die Caches der geöffneten Liste, sortiert nach Entfernung; Import und Listen. Außerdem **Teilen** des gewählten Caches. |
 | **Cache** (Dose) | Alles zum gewählten Cache: **Beschreibung**, **Wegpunkte**, **Logs**, **Spoiler**, dazu **Hinweis**, **Notizen** und **Im Browser öffnen**. |
 | **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
-| **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, später Solver, Foto und Sprachnotiz. |
+| **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, den **Solver**, später Foto und Sprachnotiz. |
 | **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
 
 Der gewählte Cache steht oben als Leiste über jeder Ansicht. Ziehst du sie herunter, erscheinen darüber die
@@ -228,7 +228,7 @@ Mit der Leiste machst du Folgendes:
 - **Lange drücken** bietet **Details** und **Auf der Karte**.
 - **Herunterziehen** zeigt darüber die **Zusatzknöpfe** für den schnellen Griff. In der Grundeinstellung sind es
   die acht von Cachebox: Wegpunkte, Hinweis, Spoiler, Schnell-Entwurf, automatisch sortieren, Notizen, Logs und
-  Solver; welche es sind, bestimmst du selbst (siehe „Die Zusatzknöpfe selbst wählen“).
+  Solver 2 (Cachebox steht an dieser Stelle der Solver 1, den es hier nicht gibt); welche es sind, bestimmst du selbst (siehe „Die Zusatzknöpfe selbst wählen“).
   Der **Schnell-Entwurf** legt mit einem Tipp ein Log an (siehe „Logs schreiben und hochladen“).
   Ausgegraute Knöpfe gibt es noch nicht; der Hinweis ist grau, wenn der Cache keinen hat.
 - **Weiter herunterziehen** klappt unter den Zusatzknöpfen alles Wichtige zum Cache auf: Owner und Versteckdatum,
@@ -865,6 +865,67 @@ Unterschied zu Cachebox: Dort ist der Parkplatz ein eigener Pseudo-Cache („CBP
 steht und wie ein Cache ausgewählt wird. In iCacheBox kommen Caches immer aus der Liste; der Parkplatz ist darum ein
 eigenes Ziel und taucht in der Cacheliste nicht auf. Symbol und Code („CBPark“) sind dieselben.
 
+## Der Solver
+
+![Der Solver](bilder/solver.png)
+
+Für Mysteries und Multis, bei denen du rechnen musst, hat jeder Cache einen **Solver** – wie der **Solver 2** von
+Cachebox: eine Liste von Zeilen, jede mit einer Formel und darunter dem Ergebnis. Du öffnest ihn auf dem
+**Werkzeuge**-Knopf (nach rechts wischen), über einen Zusatzknopf (das Rechenfeld mit der „2“) oder im Menü des
+Werkzeug-Knopfs. Er ist ab dem Funktionsumfang **Expert** da. Der Solver gehört zum gewählten Cache; was du
+schreibst, bleibt bei dem Cache, auch in jeder Liste, in der er steht, und wird mit dem iCloud-Abgleich auf deine
+anderen Geräte übertragen.
+
+### Eine Zeile schreiben
+
+Tippe eine Zeile an (oder die leere am Ende), und der Editor geht auf. Oben steht die Formel, darunter schon beim
+Tippen, was herauskommt – gerechnet mit den Zeilen darüber. **OK** übernimmt die Zeile, **Abbruch** wirft sie weg.
+Zwischen Zeilen fügst du mit einem Wisch nach rechts eine ein, mit einem Wisch nach links löschst du eine.
+
+Was in einer Zeile stehen darf:
+
+- **Zahlen und Rechnen:** `+ - * / ^`, Klammern, `3,5` und `3.5` für dasselbe. Punkt vor Strich; `^` rechnet von links
+  nach rechts (`2^3^2` ist 64). Ein `:` füllt mit Nullen auf: `7:3` ist `007`.
+- **Text** steht in Anführungszeichen: `"N 53° 03."`. Reihst du Teile aneinander, werden sie hintereinander
+  geschrieben: `"N 53° 03." A B C` mit A=3, B=0, C=5 ergibt `N 53° 03.305`.
+- **Variablen:** `A=3` setzt, `A` liest; Groß- und Kleinschreibung zählt nicht. Eine Variable, die noch nirgends
+  gesetzt ist, steht als `fehlt: A` in der Zeile – und über der Liste.
+- **Wegpunkte:** `$GC1234` ist die Koordinate des Caches oder eines seiner Wegpunkte (der Code steht in der
+  Wegpunktliste); `Distance`, `Bearing`, `Projection` und die anderen Koordinatenfunktionen rechnen damit.
+- **Kommentare** beginnen mit `#`.
+- **Funktionen**, mit runden, eckigen oder geschweiften Klammern und `;` zwischen den Angaben:
+  `AlphaSum("Eiche")` ist 30. Der Knopf **Funktion** im Editor zeigt alle mit Beschreibung und Beispiel: Quersumme,
+  Querprodukt, Buchstabenwert, Telefontasten, Länge, Umkehren, Rot13, römische Zahlen, Primzahlen, Runden und für
+  Koordinaten Projektion, Peilung, Abstand, Schnittpunkt, Kreuzpeilung, `AddLatLon` und `ReverseWherIgo`. Die Namen
+  gibt es wie in Cachebox englisch, deutsch und in der Kurzform (`Quersumme`, `QS`, `CT`).
+
+![Der Editor](bilder/solver-editor.png)
+
+Unter der Formel stehen Knöpfe für die Zeichen, die auf der Tastatur schwer zu finden sind, und drei für das, was
+du schon hast: **Funktion**, **Variable** (die darüber gesetzten und die noch fehlenden) und **Wegpunkt**
+(`$`-Codes des Caches und seiner Wegpunkte). Sie schreiben an die Stelle des Cursors.
+
+Ein Fehler steht rot in der Zeile, etwa „Fehler: Division durch 0.“, und gibt sich an die Zeilen weiter, die die
+Variable benutzen. Fehlt etwas, ist die Zeile orange.
+
+### Das Menü
+
+Der ⋯-Knopf oben (und das Menü des Werkzeug-Knopfs) arbeitet mit der gewählten – gelben – Zeile:
+
+- **Zeile ändern**, **Zeile hinzufügen**, **Zeile löschen** (nach einer Rückfrage).
+- **Wegpunkt hinzufügen:** macht aus der Koordinate, die die Zeile ergibt, ein **Final** des Caches. Der
+  Wegpunkt-Editor geht auf, damit du Titel und Beschreibung ändern kannst; gespeichert wird er zum **Ziel**.
+  Steht Breite und Länge in **zwei Zeilen**, wähle die obere.
+- **Kartenmittelpunkt festlegen:** zeigt die Karte an dieser Koordinate.
+- **Füge die fehlenden Variablen hinzu:** setzt für jede fehlende Variable oben eine Zeile `X=`, die du dann
+  ausfüllst.
+
+Unterschiede zu Cachebox: Cachebox baut die Formel in einem Dialog mit mehreren Seiten zusammen; hier ist es eine
+Zeile mit Knöpfen darunter. Schnittpunkte rechnet iCacheBox auf der Kugel statt in der Ebene, und `^` rechnet
+von links nach rechts. Ein Minus vor einer Zahl (`-A`, `3--2`) geht, die Division durch Null ist ein Fehler, und
+eine Zahl behält ihre Ziffern (`007` bleibt `007`). Zahlen schreibt iCacheBox immer mit Punkt. Den **Solver 1**, in
+dem man den ganzen Text auf einmal bearbeitet, gibt es nicht; die Zeilenliste kann dasselbe.
+
 ## Funktionsumfang
 
 ![Funktionsumfang wählen](bilder/funktionsumfang.png)
@@ -880,8 +941,8 @@ wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur 
   **Parkplatz**.
 - **Erweitert**: dazu **Projektion** und **Vom GPS**, „WP vom Kartenmittelpunkt“,
   die Theme-Auswahl, „Koordinaten kopieren“, „Im Browser öffnen“, „Caches löschen“ und „Aus der Liste löschen“.
-- **Expert**: alles, auch **Stil** und **Overlays** der Themes und die Einträge, die noch nicht gebaut sind
-  (Solver, Foto, Video, Sprachnotiz).
+- **Expert**: alles, auch **Stil** und **Overlays** der Themes, der **Solver** und die Einträge, die noch nicht
+  gebaut sind (Foto, Video, Sprachnotiz).
 
 Die Einstellung blendet nur Menüeinträge ein und aus; an den Daten ändert sie nichts. In Cachebox gibt es dafür
 versteckte Schalter, die bestimmen, welche Einstellungen der Dialog zeigt.
@@ -957,7 +1018,8 @@ keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an d
 
 Im Vergleich zu Cachebox für Android fehlen noch: die kleine Karte im Kompass, die Kartenmodi WP,
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
-fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), Solver,
-Tracks, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
+fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), der Solver 1
+(der Editor für den ganzen Text – die Zeilenliste des Solvers 2 kann alles, was er kann, und ist geplant als der
+einzige Solver), Tracks, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.

@@ -56,7 +56,7 @@ struct QuickButtonsView: View {
             .disabled(settings.isStandard)
             .cacheboxListRow(index: 0)
             CacheboxListText("Wegpunkte, Hinweis, Spoiler, Schnell-Entwurf, Automatisch sortieren, Notizen, "
-                             + "Logs und Solver - die acht Knöpfe, mit denen Cachebox startet.")
+                             + "Logs und Solver 2 - die acht Knöpfe, mit denen Cachebox startet (dort steht an der Stelle der Solver 1).")
         }
         .cacheboxPage()
         .navigationTitle("Schnellzugriffe")

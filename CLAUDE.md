@@ -107,6 +107,15 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Magic-Bytes-Prüfung)
   - `LogTemplate.swift` (Log-Vorlagen mit Platzhaltern `##date##` …, `LogTemplateKind`/`LogTemplateContext`,
     `LogTemplate.render`; nicht in Cachebox)
+  - `Solver/` – der Solver (Cachebox `solver/*`, nur als Funktionsvorlage; eigener Parser, kein Code übernommen):
+    `Solver.swift` (`Solver.solve(_:)` rechnet eine Liste von Zeilen und gibt je Zeile Ergebnis und Art – Wert,
+    Fehler, fehlende Variablen – zurück, dazu `missingVariables` und `coordinate(atLine:)`; Tokenizer und
+    rekursiver Abstieg: `=` nur am Zeilenanfang, Aneinanderreihen = Verketten, `:` füllt mit Nullen auf, dann
+    `+ -`, `* /`, `^` von links nach rechts, einstelliges Minus; `$CODE` fragt einen `CoordinateLookup`),
+    `SolverFunctions.swift` (`SolverFunction.all` mit Namen und Kurzformen wie Cachebox – Text, Zahlen,
+    Koordinaten –, je mit eigener Beschreibung, Vorlage und Beispiel), `SolverNumber.swift` (Zahlen lesen und
+    immer mit Punkt schreiben, Runden halbe aufwärts, `SolverError` mit „Fehler:“ davor), `SolverGeodesy.swift`
+    (Schnittpunkt und Kreuzpeilung auf der Kugel mit Vektoren)
   - Tests mit erfundenen Testdaten unter `Tests/CacheboxCoreTests/Resources` (PQ-GPX, -wpts, ZIP, GPX 1.1);
     die Anmeldung zusätzlich einmal komplett über echtes HTTP gegen einen Test-Server im Test selbst
     (`GeocachingEndToEndTests.swift`, `TinyHTTPServer` auf 127.0.0.1)
@@ -211,6 +220,15 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `[MenuEntry].shown(at:)` filtert die Menüs (auch Untermenüs und übrige Trennlinien), `MainAction.level` die
     Knopf-Funktionen; Einstellung in `SettingsView`. „Ansicht“ im Kompass-Menü bleibt auf jeder Stufe, sonst hätte
     der Knopf drei Punkte ohne Menü
+  - Solver (wie Cachebox `Solver2View`, nur der Solver 2 – der Solver 1 wird nicht gebaut): `SolverModel.swift`
+    (Zeilen des gewählten Caches, `load` liest `UserDatabase.userData(code:)?.solution`, `save` schreibt **nur
+    bei geändertem Text**, sonst bekäme jedes Ansehen einen frischen Stempel und überstimmte das andere
+    Gerät; `preview` rechnet die Zeile im Editor mit den Zeilen darüber), `Solver2View.swift` (Liste im
+    Tagesskin, Zeilen mit Ergebnis grün/rot/orange, Editor als Sheet mit einem `UITextField` – kein Smart-Quote –,
+    Knöpfe für Zeichen, Funktionen, Variablen und `$`-Codes, Menü `AppState.solverEntries`).
+    `MainView.solver2` liegt auf dem Werkzeug-Knopf (nach rechts wischen) neben den Entwürfen (`ToolsPage`);
+    „Wegpunkt hinzufügen“ legt ein Final über `AppState.addFinalWaypoint(at:)` an und macht es nach dem
+    Speichern zum Ziel (`WaypointEditRequest.selectsAfterSave`), „Kartenmittelpunkt“ ruft `showOnMap`
   - Wegpunkt anlegen/ändern (wie Cachebox `EditWaypoint`/`EditCoord`): `WaypointEditor.swift` (Sheet: Cache-Name,
     Koordinaten-Knopf gelb wie `CoordinateButton`, Langdruck Kopieren/Einfügen, Typ-„Spinner“ mit Auswahldialog, „Start“
     nur bei Station, Titel/Beschreibung/Hinweis, OK/Abbruch; `AppState.addWaypoint`/`addWaypointAtMapCenter`/
@@ -1421,6 +1439,32 @@ in den Editoren der Einstellungsseite (der Simulator verweigert das Einfügen, d
 Datenbank), Schnell-Entwurf mit Vorlage, Abgleich der Vorlagen über iCloud, iPad, VoiceOver, echtes Gerät.
 Anleitung (neuer Abschnitt „Log-Vorlagen“, `log-vorlagen.png`, `liste-aktualisieren.png` erneuert) und Website
 nachgezogen.
+
+Solver 2 (seit 14.12.2026, wie Cachebox `Solver2View`; Website `solver-01`/`solver-02`): Ein Cache hat eine Liste
+von Zeilen, jede mit Formel und Ergebnis. Erreichbar ab Funktionsumfang „Expert“ über den Werkzeug-Knopf (nach
+rechts), den Zusatzknopf und das Menü des Cache-Knopfs; Menü wie Cachebox: Zeile ändern/hinzufügen/löschen,
+Wegpunkt hinzufügen (ein Final, wird Ziel), Kartenmittelpunkt festlegen, fehlende Variablen einfügen. Der Text
+liegt in `CacheUserData.solution` (Nutzerdatenbank, reist mit dem iCloud-Abgleich). **Der Solver 1 ist bewusst
+nicht gebaut** (Wunsch des Nutzers): seine grauen Platzhalter sind weg, `MainAction.solver` und `QuickButton.solver`
+gibt es nicht mehr; eine gespeicherte Zusatzknopf-Liste mit `solver` liest sich als `solver2`, und die
+Cachebox-Grundbelegung der Zusatzknöpfe endet damit auf Solver 2 statt auf Solver 1. Die Engine ist neu
+geschrieben, nicht aus Cachebox' Java portiert (GPL, und der dortige Parser arbeitet mit Platzhaltern im Text);
+Verhalten gegen eine gestutzte, übersetzte Kopie des Cachebox-Solvers verglichen (Vorrang, Verketten, `:`,
+`^`, jede Funktion – alle Abweichungen stehen unten und sind gewollt). Abweichungen: Minus vor einer Zahl geht
+(`-A`, `3--2`, `2^-1`), Division durch Null ist ein Fehler, eine Zahl behält ihre Ziffern (`007`, `1.50`),
+Zahlen immer mit Punkt (Cachebox' `Round` schreibt mit dem Komma der Gerätesprache), `Pi()` funktioniert,
+`PhoneCode("1")` ist 0, kein 32-Bit-Überlauf, `^` von links nach rechts, Schnittpunkte auf der Kugel statt in
+der Ebene, `fehlt:`/`Fehler:` deutsch, ein offenes Anführungszeichen ist ein Fehler, Kommentarregel einheitlich
+(`#` außerhalb von Anführungszeichen), `$CODE=` wird abgelehnt (Cachebox ändert so Wegpunkte), geschweifte
+Anführungszeichen zählen als gerade. Statt des Formel-Dialogs `SolverDialog2` mit Seiten gibt es einen
+Editor mit einer Zeile und Knöpfen. Geprüft: 39 Tests (Vorrang, Verketten, Fehlerweitergabe, jede Funktion unter
+jedem Namen, Kreuzpeilung gegen das Beispiel der Aviation Formulary, `ReverseWherIgo` an zwei von Hand
+gerechneten Fällen, ein ganzes Mystery) und im Simulator (Liste mit Wert/Fehler/fehlt, Editor mit Live-Ergebnis,
+Funktionsliste, Einfügen an der Schreibmarke samt Leerzeichen, Wegpunkt hinzufügen aus zwei Zeilen mit Ziel,
+Kartenmittelpunkt, fehlende Variablen, Neustart; die Lösung wird beim bloßen Ansehen nicht neu geschrieben).
+Nicht geprüft: Tippen mit der Tastatur (der Simulator verweigert Texteingabe, die Zeilen kamen per SQLite),
+Löschen per Wischen, Abgleich der Zeilen über iCloud zwischen zwei Geräten, `ReverseWherIgo`/`Crossbearing`
+gegen echte Mysteries, echtes Gerät, iPad, VoiceOver, Querformat.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

@@ -109,7 +109,10 @@ private struct MainScreen: View {
         }
         // waypoint editor of the waypoint view and the map (Cachebox `EditWaypoint`)
         .sheet(item: $app.waypointEditor) { request in
-            WaypointEditor(request: request) { state.saveWaypoint($0) }
+            WaypointEditor(request: request) { waypoint in
+                // a final out of the solver becomes the target, like in Cachebox (`setSelectedWaypoint`)
+                if state.saveWaypoint(waypoint), request.selectsAfterSave { state.selectWaypoint(waypoint) }
+            }
         }
         // projection and measuring from the waypoint menu (Cachebox `ProjectionCoordinate`, `MeasureCoordinate`)
         .sheet(item: $app.projection) { request in
@@ -185,7 +188,7 @@ private struct MainScreen: View {
         case .caches: CachesPage()
         case .cache: CacheDetailView()
         case .navigation: NavigationPage()
-        case .tools: LogDraftsView()
+        case .tools: ToolsPage()
         case .misc: MoreView()
         }
     }
@@ -213,6 +216,24 @@ private struct CachesPage: View {
                 .accessibilityHidden(trackables)
             if trackables {
                 TrackableListView()
+            }
+        }
+    }
+}
+
+private struct ToolsPage: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        // both views stay, so that the drafts keep their place while the solver is shown
+        let solver = state.view == .solver2
+        ZStack {
+            LogDraftsView()
+                .opacity(solver ? 0 : 1)
+                .allowsHitTesting(!solver)
+                .accessibilityHidden(solver)
+            if solver {
+                Solver2View()
             }
         }
     }

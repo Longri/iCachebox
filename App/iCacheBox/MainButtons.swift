@@ -67,8 +67,8 @@ enum MainButton: Int, CaseIterable, Identifiable {
         case .tools:
             // Cachebox setting `ShowDraftsAsDefaultView` is off by default: the first tap opens the menu
             [.init(.show(.drafts), gesture: .up),
-             .init(.solver, gesture: .left),
-             .init(.solver2, gesture: .right),
+             // Cachebox has the editor of the whole text (Solver) on the left; the list of lines does all of it
+             .init(.show(.solver2), gesture: .right),
              .init(.photo, gesture: .down),
              .init(.video),
              .init(.voiceNote)]
@@ -94,7 +94,7 @@ enum MainView: Hashable {
     case trackables
     case description, waypoints, logs, spoiler
     case map, compass
-    case drafts
+    case drafts, solver2
     case more
 
     var button: MainButton {
@@ -102,7 +102,7 @@ enum MainView: Hashable {
         case .cacheList, .trackables: .caches
         case .description, .waypoints, .logs, .spoiler: .cache
         case .map, .compass: .navigation
-        case .drafts: .tools
+        case .drafts, .solver2: .tools
         case .more: .misc
         }
     }
@@ -118,6 +118,7 @@ enum MainView: Hashable {
         case .map: "Karte"
         case .compass: "Kompass"
         case .drafts: "Entwürfe"
+        case .solver2: "Solver 2"
         case .more: "Mehr"
         }
     }
@@ -133,6 +134,7 @@ enum MainView: Hashable {
         case .map: "map"
         case .compass: "location.north.circle"
         case .drafts: "square.and.pencil"
+        case .solver2: "function"
         case .more: "ellipsis.circle"
         }
     }
@@ -144,7 +146,7 @@ enum MainAction: Hashable {
     case parking, share
     case hint, notes, browser, quickDraft
     case navigate, tracks, mapDownload
-    case solver, solver2, photo, video, voiceNote
+    case photo, video, voiceNote
     case settings, help, torch
     /// Only offered as quick buttons so far (Cachebox `ShowEditFilterSettings`, `AddWayPoint`, `UploadDrafts`);
     /// the menus reach the same three places by their own entries.
@@ -162,8 +164,6 @@ enum MainAction: Hashable {
         case .navigate: "Navigieren"
         case .tracks: "Tracks"
         case .mapDownload: "Karten und Themes"
-        case .solver: "Solver"
-        case .solver2: "Solver 2"
         case .photo: "Foto"
         case .video: "Video"
         case .voiceNote: "Sprachnotiz"
@@ -183,10 +183,11 @@ enum MainAction: Hashable {
         switch self {
         // "Parkplatz" is an everyday function (finding the car again), so it stays in every level
         // writing a log is one of the everyday functions, so it is in every level
+        case .show(.solver2): .expert
         case .show, .share, .hint, .notes, .navigate, .mapDownload, .parking, .settings, .help, .torch,
              .quickDraft, .filter, .addWaypoint, .uploadDrafts: .standard
         case .browser, .tracks: .advanced
-        case .solver, .solver2, .photo, .video, .voiceNote: .expert
+        case .photo, .video, .voiceNote: .expert
         }
     }
 
@@ -202,8 +203,6 @@ enum MainAction: Hashable {
         case .navigate: "arrow.triangle.turn.up.right.diamond"
         case .tracks: "point.topleft.down.to.point.bottomright.curvepath"
         case .mapDownload: "square.and.arrow.down"
-        case .solver: "function"
-        case .solver2: "function"
         case .photo: "camera"
         case .video: "video"
         case .voiceNote: "mic"

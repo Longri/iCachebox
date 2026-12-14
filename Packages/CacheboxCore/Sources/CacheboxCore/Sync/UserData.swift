@@ -46,8 +46,8 @@ public struct CacheUserData: Hashable, Sendable, Identifiable {
     public var isFound: Stamped<Bool>?
     public var isFavorite: Stamped<Bool>?
     public var correctedCoordinate: Stamped<Coordinate?>?
-    /// The user's working notes on a mystery (Cachebox has a solver for this; no screen uses it yet,
-    /// but the column is here so that it does not have to be added to every device's database later).
+    /// The user's working notes on a mystery: the lines of the solver (`Solver`, shown by `Solver2View`), one per
+    /// line of text. Kept here and not in the list, because it is the user's own work and travels with them.
     public var solution: Stamped<String>?
 
     public init(code: String) { self.code = code }

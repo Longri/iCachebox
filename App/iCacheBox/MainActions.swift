@@ -30,7 +30,7 @@ extension AppState {
         case .uploadDrafts: drafts.pendingCount > 0 && canUploadDrafts
         case .quickDraft: selectedCache != nil
         // not built yet
-        case .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: false
+        case .tracks, .photo, .video, .voiceNote, .settings, .help: false
         }
     }
 
@@ -53,7 +53,7 @@ extension AppState {
             listUI.showFilter = true
         case .addWaypoint: addWaypoint()
         case .uploadDrafts: Task { await uploadAllDrafts() }
-        case .tracks, .solver, .solver2, .photo, .video, .voiceNote, .settings, .help: break
+        case .tracks, .photo, .video, .voiceNote, .settings, .help: break
         }
     }
 
@@ -91,6 +91,7 @@ extension AppState {
     func hasContextMenu(_ view: MainView) -> Bool {
         switch view {
         case .cacheList, .map, .compass, .drafts, .trackables: true
+        case .solver2: selectedCache != nil
         case .description, .waypoints, .logs, .spoiler: selectedCache != nil
         case .more: false
         }
@@ -120,6 +121,8 @@ extension AppState {
             return ViewContextMenu(title: "Kompass", entries: compassEntries)
         case .drafts:
             return ViewContextMenu(title: "Entwürfe", entries: draftEntries)
+        case .solver2:
+            return ViewContextMenu(title: "Solver 2", entries: solverEntries)
         case .trackables:
             return ViewContextMenu(title: "Trackables", entries: trackableEntries)
         case .more:
@@ -240,7 +243,9 @@ extension AppState {
                 if let url = self?.selectedCacheURL { UIApplication.shared.open(url) }
             },
             .divider("api"),
-            MenuEntry("Solver", systemImage: "function", isDisabled: true, level: .expert) {},
+            MenuEntry("Solver 2", systemImage: "function", runsImmediately: true, level: .expert) { [weak self] in
+                self?.show(.solver2)
+            },
             .divider("delete"),
             MenuEntry("Aus der Liste löschen", systemImage: "trash", role: .destructive, level: .advanced) {
                 [weak self] in self?.details.confirmDelete = true

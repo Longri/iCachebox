@@ -118,8 +118,8 @@ public final class FeatureCatalog {
                     new Feature("geocaching-live-13", "Ganze Liste aktualisieren, z. B. für die Favoritenpunkte aller Caches", true))),
             new Section("solverIcon.png", "Solver",
                     "Formeln und Variablen für Multis und Mysteries rechnen, ohne Zettel und Stift.", List.of(
-                    new Feature("solver-01", "Solver: Formeln mit Variablen und Funktionen, fehlende Variablen einfügen", false),
-                    new Feature("solver-02", "Solver 2: Zeilen bearbeiten, Ergebnis als Wegpunkt oder Kartenmitte", false))),
+                    new Feature("solver-01", "Solver: Formeln mit Variablen und Funktionen, fehlende Variablen einfügen", true),
+                    new Feature("solver-02", "Solver 2: Zeilen bearbeiten, Ergebnis als Wegpunkt oder Kartenmitte", true))),
             new Section("trackListIcon.png", "Tracks",
                     "Wege aufzeichnen, GPX-Tracks laden und auf der Karte anzeigen.", List.of(
                     new Feature("tracks-01", "Track aufzeichnen: Start, Pause, Stopp, Punktabstand, Start mit der App", false),

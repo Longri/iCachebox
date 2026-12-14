@@ -102,6 +102,8 @@ final class AppState {
     let quickButtons = QuickButtonSettings()
     /// The trackables: the user's own inventory and what was looked up (Cachebox `TrackableListView`).
     let trackables = TrackableModel()
+    /// The lines of the solver of the selected cache (Cachebox `Solver2View`).
+    let solver = SolverModel()
     /// The bulk log the trackable list is to open (Cachebox menu "Alle: Notiz"/"Besucht"/"Abgelegt").
     var trackableBulkType: TrackableLogType?
     /// The parking place is the navigation target (Cachebox selects its pseudo cache "CBPark" instead).
@@ -244,6 +246,13 @@ final class AppState {
     func show(_ view: MainView) {
         self.view = view
         lastViews[view.button] = view
+    }
+
+    /// Centres the map on a coordinate and shows it, also out of the GPS mode (Cachebox: the solver's "Kartenmittelpunkt
+    /// festlegen" and `ShowMap.action.execute()`).
+    func showOnMap(_ coordinate: Coordinate) {
+        mapFocus = MapFocus(coordinate: coordinate, isExplicit: true)
+        show(.map)
     }
 
     /// Shows the cache button's view that was shown last (description, waypoints, logs or spoiler), like a tap on

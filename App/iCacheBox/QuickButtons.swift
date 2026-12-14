@@ -11,7 +11,7 @@ import SwiftUI
 enum QuickButton: String, CaseIterable, Identifiable {
     case cacheList, description, waypoints, logs, spoiler, map, compass, drafts
     case hint, notes, quickDraft, addWaypoint, filter, parking, torch, uploadDrafts
-    case autoResort, tracks, trackables, solver, solver2, photo, video, voiceNote
+    case autoResort, tracks, trackables, solver2, photo, video, voiceNote
 
     var id: Self { self }
 
@@ -38,7 +38,6 @@ enum QuickButton: String, CaseIterable, Identifiable {
         case .autoResort: "autoSortOffIcon"
         case .tracks: "trackListIcon"
         case .trackables: "tbListIcon"
-        case .solver: "solverIcon"
         case .solver2: "solver-icon-2"
         case .photo: "log10icon"
         case .video: "videoIcon"
@@ -72,8 +71,7 @@ enum QuickButton: String, CaseIterable, Identifiable {
         case .autoResort: nil
         case .tracks: .tracks
         case .trackables: .show(.trackables)
-        case .solver: .solver
-        case .solver2: .solver2
+        case .solver2: .show(.solver2)
         case .photo: .photo
         case .video: .video
         case .voiceNote: .voiceNote
@@ -86,7 +84,7 @@ enum QuickButton: String, CaseIterable, Identifiable {
     /// leaving the user to wonder why the button never answers.
     var isBuilt: Bool {
         switch self {
-        case .autoResort, .tracks, .solver, .solver2, .photo, .video, .voiceNote: false
+        case .autoResort, .tracks, .photo, .video, .voiceNote: false
         default: true
         }
     }
@@ -98,9 +96,10 @@ enum QuickButton: String, CaseIterable, Identifiable {
 /// Which quick buttons are shown and in which order (Cachebox setting `quickButtonList`).
 @Observable
 final class QuickButtonSettings {
-    /// The Cachebox default `quickButtonList = "1,15,14,19,12,23,2,13"`.
+    /// The Cachebox default `quickButtonList = "1,15,14,19,12,23,2,13"`; its last button is the editor of the whole
+    /// solver text (Solver 1), which this app does not have - the list of lines (Solver 2) stands in its place.
     static let standard: [QuickButton] = [.waypoints, .hint, .spoiler, .quickDraft,
-                                          .autoResort, .notes, .logs, .solver]
+                                          .autoResort, .notes, .logs, .solver2]
     private static let key = "slider.quickButtonList"
 
     private(set) var buttons: [QuickButton]
@@ -116,7 +115,8 @@ final class QuickButtonSettings {
     private static func parse(_ value: String?) -> [QuickButton] {
         guard let value else { return standard }
         var seen = Set<QuickButton>()
-        let list = value.split(separator: ",").compactMap { QuickButton(rawValue: String($0)) }
+        // "solver" was the placeholder of Solver 1; whoever kept the Cachebox default now gets Solver 2
+        let list = value.split(separator: ",").compactMap { QuickButton(rawValue: $0 == "solver" ? "solver2" : String($0)) }
             .filter { seen.insert($0).inserted }
         // an empty list would leave an empty band under the bar; the user cannot get there, see `remove`
         return list.isEmpty ? standard : list

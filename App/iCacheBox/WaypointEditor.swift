@@ -12,6 +12,8 @@ struct WaypointEditRequest: Identifiable {
     let showsCoordinateDialog: Bool
     /// For a waypoint without coordinates: the own position, else the cache (Cachebox `iniCoordButton`).
     let fallbackCoordinate: Coordinate
+    /// The saved waypoint becomes the navigation target (the solver's "Wegpunkt hinzufügen").
+    var selectsAfterSave = false
 }
 
 /// Creates or changes a waypoint of the selected cache (Cachebox `EditWaypoint`): name of the cache, the coordinate
@@ -349,6 +351,17 @@ extension AppState {
     func addWaypointAtMapCenter() {
         guard let cache = selectedCache, let center = map.visibleCenter ?? location.coordinate else { return }
         startNewWaypoint(of: cache, at: center)
+    }
+
+    /// Cachebox `Solver2View.SetAsWaypoint`: a final called "Final" at the coordinate a solver line made. The editor
+    /// opens for title, description and the rest; once saved it is the target. The coordinate dialog stays closed,
+    /// the coordinate is the point of it.
+    func addFinalWaypoint(at coordinate: Coordinate) {
+        guard let cache = selectedCache, var waypoint = newWaypoint(of: cache, at: coordinate, comment: "") else { return }
+        waypoint.type = .final
+        waypoint.title = "Final"
+        waypointEditor = WaypointEditRequest(waypoint: waypoint, cacheName: cache.name, showsCoordinateDialog: false,
+                                             fallbackCoordinate: coordinate, selectsAfterSave: true)
     }
 
     private func startNewWaypoint(of cache: CacheSummary, at coordinate: Coordinate) {
