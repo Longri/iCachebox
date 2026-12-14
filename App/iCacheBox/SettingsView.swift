@@ -1,3 +1,4 @@
+import CacheboxCore
 import SwiftUI
 import UIKit
 
@@ -18,6 +19,7 @@ struct SettingsView: View {
         @Bindable var app = state
         @Bindable var map = state.map
         @Bindable var options = state.approach.options
+        @Bindable var tracks = state.tracks
         @Bindable var web = state.web
         @Bindable var cloud = state.cloud
         List {
@@ -102,6 +104,27 @@ struct SettingsView: View {
                                  + "Spoiler und die Bilder aus der Beschreibung. Aus: ein Bild kommt erst, wenn "
                                  + "du es öffnest. Für eine ganze Liste auf einmal: „Liste aktualisieren“.")
             }
+            CacheboxDivider().cacheboxListDivider()
+            CacheboxListText("Tracks", isHeader: true)
+            Picker(selection: $tracks.distance) {
+                ForEach(TrackRecorderLogic.distances, id: \.self) { metres in
+                    Text("\(metres) m").tag(metres)
+                }
+            } label: {
+                Label("Punktabstand", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            }
+            .pickerStyle(.menu)
+            .cacheboxListRow(index: 2)
+            CacheboxListText("Ein Punkt kommt in den Track, wenn du dich mindestens so weit vom letzten bewegt hast "
+                             + "(Cachebox: 1, 3, 5, 10 oder 20 m). Positionen, die ungenauer als 50 m sind, "
+                             + "werden übergangen. Gilt ab der nächsten Aufzeichnung.")
+            Toggle(isOn: $tracks.startsWithApp) {
+                Label("Mit der App starten", systemImage: "record.circle")
+            }
+            .cacheboxListRow(index: 3)
+            CacheboxListText("Beginnt beim Start von iCacheBox gleich eine Aufzeichnung. Sie läuft im Hintergrund "
+                             + "weiter, solange die App nicht beendet wird; iOS zeigt dabei die blaue "
+                             + "Standortanzeige. Das kostet Akku.")
             CacheboxDivider().cacheboxListDivider()
             CacheboxListText("Annäherung", isHeader: true)
             Picker(selection: $options.distance) {

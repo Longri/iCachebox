@@ -21,9 +21,10 @@
 	<key>NSCameraUsageDescription</key>
 	<string>iCacheBox nimmt ein Foto auf, das du an dein Log hängen kannst. Die Kamera läuft nur, solange du sie im Log-Editor geöffnet hast.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>iCacheBox zeigt Entfernung und Richtung zu den Caches, sortiert die Cacheliste nach Entfernung und meldet sich, wenn du dem gewählten Cache nahe kommst – auf Wunsch auch bei gesperrtem Bildschirm.</string>
-	<!-- Approach notification with the screen locked ("Mehr › Einstellungen › Annäherung"): iOS stops the position
-	     updates of a backgrounded app without this mode. It is only switched on while that setting is on. -->
+	<string>iCacheBox zeigt Entfernung und Richtung zu den Caches, sortiert die Cacheliste nach Entfernung und meldet sich, wenn du dem gewählten Cache nahe kommst und zeichnet auf Wunsch deinen Weg als GPX-Track auf – beides auf Wunsch auch bei gesperrtem Bildschirm.</string>
+	<!-- Approach notification with the screen locked ("Mehr › Einstellungen › Annäherung") and recording a track
+	     ("Tracks"): iOS stops the position updates of a backgrounded app without this mode. It is only switched
+	     on while that setting is on or a recording runs. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

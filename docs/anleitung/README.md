@@ -13,7 +13,7 @@ Unten sitzen wie in Cachebox fünf Knöpfe. Jeder gehört zu einem Bereich mit m
 | --- | --- |
 | **Cacheliste** (Stapel) | Die Caches der geöffneten Liste, sortiert nach Entfernung; Import und Listen. Außerdem **Teilen** des gewählten Caches. |
 | **Cache** (Dose) | Alles zum gewählten Cache: **Beschreibung**, **Wegpunkte**, **Logs**, **Spoiler**, dazu **Hinweis**, **Notizen** und **Im Browser öffnen**. |
-| **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
+| **Navigation** (N-Pfeil) | **Karte** und **Kompass**, **Tracks** (nach links wischen), **Navigieren** mit Apple Karten und **Karten und Themes** (Download). |
 | **Werkzeuge** (Schraubenschlüssel) | **Logs schreiben** und die **Entwürfe** dazu, den **Solver**, später Foto und Sprachnotiz. |
 | **Sonstiges** (Zahnrad) | **Mehr**: Geocaching-Konto, GPX-Import, Pocket Queries, Karten und Themes, Einstellungen und **Über** (Version und Build-Zeit); außerdem die **Taschenlampe**. |
 
@@ -839,6 +839,57 @@ einer Route zum Ziel – also zum gewählten Wegpunkt, sonst zum Cache.
 
 Im Querformat steht der Kasten links neben dem Kompass.
 
+## Tracks aufzeichnen
+
+![Die Trackliste mit laufender Aufzeichnung](bilder/tracks.png)
+
+iCacheBox kann deinen Weg als **GPX-Track** aufzeichnen – wie Cachebox, nur mit ein paar Unterschieden (siehe unten).
+Die Liste der Tracks öffnest du über den **Navigations**-Knopf (nach links wischen oder im Menü **Tracks**). Sie
+erscheint ab dem Funktionsumfang **Erweitert**.
+
+- **Aufzeichnung starten** beginnt einen neuen Track. Oben läuft die Uhr, darunter stehen die Länge und die Zahl
+  der Punkte.
+- **Pause** hält die Aufzeichnung an, **Fortsetzen** macht weiter, **Beenden** schließt den Track ab. Dasselbe steht auf der
+  Karte im Menü **Track aufzeichnen** (Ebenen-Symbol unter dem GPS-Knopf).
+- Ein Track ohne einen einzigen Punkt wird beim Beenden nicht gespeichert; die App sagt es.
+
+![Der aufgezeichnete Weg auf der Karte](bilder/karte-track.jpg)
+
+Der Weg, den du gerade aufnimmst, ist auf der **Karte** blau; fertige Tracks haben je eine eigene Farbe. Die Linie
+liegt über der Karte samt Beschriftung, aber unter den Symbolen der Caches und Wegpunkte.
+
+**Einstellungen** (Mehr › Einstellungen › Tracks):
+
+- **Punktabstand** (1, 3, 5, 10 oder 20 m): Ein Punkt kommt in den Track, wenn du dich mindestens so weit vom letzten
+  entfernt hast. Positionen, die ungenauer als 50 m sind, werden übergangen. Eine neue Wahl gilt ab der nächsten
+  Aufzeichnung.
+- **Mit der App starten:** beginnt beim Start von iCacheBox von selbst eine Aufzeichnung.
+
+**Im Hintergrund:** Die Aufzeichnung läuft weiter, wenn du eine andere App öffnest oder den Bildschirm sperrst; iOS
+zeigt dann die blaue Standortanzeige. Das kostet Akku. Beendet iOS die App (oder wirfst du sie aus dem App-Umschalter),
+ist die Aufzeichnung nicht verloren: Die Datei ist nach **jedem** Punkt vollständig, und beim nächsten Start meldet
+iCacheBox, dass die Aufzeichnung unterbrochen wurde. Sie wird nicht fortgesetzt; ein neuer Track beginnt nur, wenn du
+ihn startest.
+
+**Die Trackliste:** Ein Tipp auf eine Zeile öffnet ein Menü:
+
+- **Auf der Karte zeigen** springt zum Track und zoomt so, dass er ganz zu sehen ist.
+- **Auf der Karte anzeigen** blendet ihn ein oder aus (das Auge in der Zeile). Die Datei bleibt liegen.
+- **Umbenennen**, **Teilen** (die GPX-Datei geht an eine andere App) und **Löschen** (nach Rückfrage, nicht rückgängig zu
+  machen). Nach links wischen löscht, nach rechts zeigt den Track auf der Karte.
+
+Jeder Track ist eine GPX-Datei namens `Track_<Datum>-<Uhrzeit>.gpx`, wie in Cachebox. Aus der App heraus kommst du
+über **Teilen** an sie (zum Beispiel in die Dateien-App oder per AirDrop); der Ordner selbst ist in der Dateien-App
+nicht zu sehen.
+
+Unterschiede zu Cachebox:
+
+- Nach einer **Pause** beginnt ein neues Teilstück des Tracks, es gibt also keine gerade Linie über die Lücke.
+- Auch die **erste** Position kommt in den Track.
+- Der **Anstieg** zählt nur, was du hinaufgestiegen bist, und erst ab 10 m Unterschied (Cachebox: beide Richtungen, 25 m).
+- Ungenaue Positionen (über 50 m) werden übergangen.
+- Fremde GPX-Tracks **laden** und Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis) gibt es noch nicht.
+
 ## Mein Parkplatz
 
 ![Mein Parkplatz](bilder/parkplatz.png)
@@ -939,7 +990,7 @@ wie viel in den Menüs steht – und was unter **Mehr › Schnellzugriffe** zur 
 - **Standard** (voreingestellt): nur das, was man zum Suchen braucht – Liste, Filter, Import, Karte, Kompass,
   Details, Hinweis, Notiz, Navigieren, Wegpunkte anlegen und als Ziel wählen, **Nach Kompass ausrichten**,
   **Parkplatz**.
-- **Erweitert**: dazu **Projektion** und **Vom GPS**, „WP vom Kartenmittelpunkt“,
+- **Erweitert**: dazu **Projektion** und **Vom GPS**, „WP vom Kartenmittelpunkt“, **Tracks aufzeichnen**,
   die Theme-Auswahl, „Koordinaten kopieren“, „Im Browser öffnen“, „Caches löschen“ und „Aus der Liste löschen“.
 - **Expert**: alles, auch **Stil** und **Overlays** der Themes, der **Solver** und die Einträge, die noch nicht
   gebaut sind (Foto, Video, Sprachnotiz).
@@ -1020,6 +1071,7 @@ Im Vergleich zu Cachebox für Android fehlen noch: die kleine Karte im Kompass, 
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
 fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), der Solver 1
 (der Editor für den ganzen Text – die Zeilenliste des Solvers 2 kann alles, was er kann, und ist geplant als der
-einzige Solver), Tracks, Foto, Video und Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
+einzige Solver), GPX-Tracks **laden** und Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis), Foto, Video und
+Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im
 dunklen Erscheinungsbild hell.

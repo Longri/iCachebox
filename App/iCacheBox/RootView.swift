@@ -77,6 +77,8 @@ private struct MainScreen: View {
         .task {
             // the approach notification needs the position, also before a view asked for it
             state.updateApproachWatching()
+            // Cachebox `TrackRecorderStartup`
+            if state.tracks.startsWithApp { state.startTrackRecording() }
             // the sign-in of the last launch: name from UserDefaults, numbers from the API
             Task { await state.account.restore() }
             Task { await state.web.restore() }
@@ -128,6 +130,12 @@ private struct MainScreen: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { waypoint in
             Text("Willst du diesen Wegpunkt wirklich löschen?\n\n\(waypoint.title.isEmpty ? waypoint.code : waypoint.title)")
+        }
+        .alert("Tracks", isPresented: Binding(get: { state.tracks.message != nil },
+                                              set: { if !$0 { state.tracks.message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(state.tracks.message ?? "")
         }
         .alert("Wegpunkt", isPresented: Binding(get: { state.waypointError != nil },
                                                 set: { if !$0 { state.waypointError = nil } })) {
@@ -243,14 +251,16 @@ private struct NavigationPage: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        let compass = state.view == .compass
+        let covered = state.view == .compass || state.view == .tracks
         ZStack {
             ContentView()
-                .opacity(compass ? 0 : 1)
-                .allowsHitTesting(!compass)
-                .accessibilityHidden(compass)
-            if compass {
+                .opacity(covered ? 0 : 1)
+                .allowsHitTesting(!covered)
+                .accessibilityHidden(covered)
+            if state.view == .compass {
                 CompassView()
+            } else if state.view == .tracks {
+                TracksView()
             }
         }
     }

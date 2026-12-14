@@ -122,10 +122,10 @@ public final class FeatureCatalog {
                     new Feature("solver-02", "Solver 2: Zeilen bearbeiten, Ergebnis als Wegpunkt oder Kartenmitte", true))),
             new Section("trackListIcon.png", "Tracks",
                     "Wege aufzeichnen, GPX-Tracks laden und auf der Karte anzeigen.", List.of(
-                    new Feature("tracks-01", "Track aufzeichnen: Start, Pause, Stopp, Punktabstand, Start mit der App", false),
+                    new Feature("tracks-01", "Track aufzeichnen: Start, Pause, Stopp, Punktabstand, Start mit der App", true),
                     new Feature("tracks-02", "GPX-Tracks laden, auch automatisch beim Start", false),
                     new Feature("tracks-03", "Tracks erzeugen: Punkt zu Punkt, Projektion, Kreis", false),
-                    new Feature("tracks-04", "Trackliste: auf der Karte zeigen, umbenennen, speichern, entfernen, löschen", false))),
+                    new Feature("tracks-04", "Trackliste: auf der Karte zeigen, umbenennen, speichern, entfernen, löschen", true))),
             new Section("tb.png", "Trackables",
                     "Travelbugs und Coins verwalten: entdecken, mitnehmen, ablegen.", List.of(
                     new Feature("trackables-01", "Eigenes Trackable-Inventar laden und aktualisieren", true),

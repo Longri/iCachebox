@@ -69,7 +69,7 @@ enum QuickButton: String, CaseIterable, Identifiable {
         case .torch: .torch
         case .uploadDrafts: .uploadDrafts
         case .autoResort: nil
-        case .tracks: .tracks
+        case .tracks: .show(.tracks)
         case .trackables: .show(.trackables)
         case .solver2: .show(.solver2)
         case .photo: .photo
@@ -84,7 +84,7 @@ enum QuickButton: String, CaseIterable, Identifiable {
     /// leaving the user to wonder why the button never answers.
     var isBuilt: Bool {
         switch self {
-        case .autoResort, .tracks, .photo, .video, .voiceNote: false
+        case .autoResort, .photo, .video, .voiceNote: false
         default: true
         }
     }

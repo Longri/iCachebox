@@ -107,6 +107,15 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     Magic-Bytes-Prüfung)
   - `LogTemplate.swift` (Log-Vorlagen mit Platzhaltern `##date##` …, `LogTemplateKind`/`LogTemplateContext`,
     `LogTemplate.render`; nicht in Cachebox)
+  - `Tracks/` – aufgezeichnete GPX-Tracks (Cachebox `TrackRecorder`/`Track`, nur als Funktionsvorlage):
+    `Track.swift` (`Track` = Segmente aus `TrackPoint`s, Länge, Anstieg nur hinauf ab 10 m, Dauer, `TrackBounds`),
+    `TrackRecorderLogic.swift` (`TrackFix` → `accept` gibt Punkt + „beginnt Segment“ oder nichts: Punktabstand
+    1/3/5/10/20 m, Genauigkeit über 50 m wird übergangen, nach `pause`/`resume` beginnt das nächste Teilstück),
+    `TrackFileWriter.swift` (GPX 1.0 mit Kopf und festem Ende; jeder Punkt wird vor das Ende geschrieben und mit
+    `synchronize()` gesichert, die Datei ist also nach jedem Punkt gültig), `TrackFormat.swift` (Zahlen mit Punkt über
+    Ganzzahlen, ISO-8601 UTC, Dateiname `Track_yyyy-MM-dd-HHmmss`), `TrackGPXReader.swift` (liest `trk/trkseg/trkpt`
+    mit ele/time/course/speed, übersteht abgeschnittene Dateien), `TrackStore.swift` (Dateien listen,
+    umbenennen, löschen)
   - `Solver/` – der Solver (Cachebox `solver/*`, nur als Funktionsvorlage; eigener Parser, kein Code übernommen):
     `Solver.swift` (`Solver.solve(_:)` rechnet eine Liste von Zeilen und gibt je Zeile Ergebnis und Art – Wert,
     Fehler, fehlende Variablen – zurück, dazu `missingVariables` und `coordinate(atLine:)`; Tokenizer und
@@ -220,6 +229,14 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `[MenuEntry].shown(at:)` filtert die Menüs (auch Untermenüs und übrige Trennlinien), `MainAction.level` die
     Knopf-Funktionen; Einstellung in `SettingsView`. „Ansicht“ im Kompass-Menü bleibt auf jeder Stufe, sonst hätte
     der Knopf drei Punkte ohne Menü
+  - Tracks aufzeichnen (wie Cachebox `TrackRecorder`/`ShowTracks`): `TrackModel.swift` (Phase idle/recording/paused,
+    Einstellungen `tracks.distance`/`tracks.startWithApp`, sichtbare Tracks `tracks.visible`, offene Aufzeichnung
+    `tracks.activeFile`; `handle(fix)` kommt aus `LocationModel.onPositionChanged` – das ist **ein** Schluss, den
+    `AppState` für Annäherung und Track gemeinsam setzt), `TracksView.swift` (Navigations-Knopf nach links:
+    Aufzeichnungsfeld, Liste, Menü je Zeile: zeigen/ein-/ausblenden/umbenennen/teilen/löschen), `MapTracks.swift`
+    (`MKPolyline`s auf `.aboveLabels`, Abgleich je Track-ID und Version; die Kacheln liegen dafür bei
+    `insertOverlay(at: 0, level: .aboveLabels)` – mit `addOverlay` wären sie nach einem Kartenwechsel über der Linie);
+    `LocationModel.setBackgroundUpdates(_:showsIndicator:)` hält die Position im Hintergrund, solange aufgezeichnet wird
   - Solver (wie Cachebox `Solver2View`, nur der Solver 2 – der Solver 1 wird nicht gebaut): `SolverModel.swift`
     (Zeilen des gewählten Caches, `load` liest `UserDatabase.userData(code:)?.solution`, `save` schreibt **nur
     bei geändertem Text**, sonst bekäme jedes Ansehen einen frischen Stempel und überstimmte das andere
@@ -1465,6 +1482,40 @@ Kartenmittelpunkt, fehlende Variablen, Neustart; die Lösung wird beim bloßen A
 Nicht geprüft: Tippen mit der Tastatur (der Simulator verweigert Texteingabe, die Zeilen kamen per SQLite),
 Löschen per Wischen, Abgleich der Zeilen über iCloud zwischen zwei Geräten, `ReverseWherIgo`/`Crossbearing`
 gegen echte Mysteries, echtes Gerät, iPad, VoiceOver, Querformat.
+
+Tracks aufzeichnen (seit 14.12.2026, wie Cachebox `TrackRecorder`/`ShowTracks`; Website `tracks-01` und `tracks-04`):
+Der Navigations-Knopf (nach links wischen, ab Funktionsumfang „Erweitert“) öffnet die Trackliste mit dem Feld
+„Aufzeichnung starten“; läuft eine, stehen dort Uhr, Länge, Punkte, **Pause/Fortsetzen** und **Beenden**, dasselbe im
+Kartenmenü „Track aufzeichnen“. Punktabstand 1/3/5/10/20 m (Standard 3, Cachebox `trackDistanceArray`) und „Mit der
+App starten“ (Cachebox `TrackRecorderStartup`) stehen in Mehr › Einstellungen › Tracks. Die Datei heißt wie dort
+`Track_yyyy-MM-dd-HHmmss.gpx` und liegt in `Documents/Tracks`. Auf der Karte ist der laufende Track blau, fertige
+haben sechs Farben nach Namen; ein Tipp auf eine Zeile bietet Auf der Karte zeigen (zoomt auf den ganzen Track),
+Ein-/Ausblenden, Umbenennen, Teilen, Löschen. Abweichungen von Cachebox, alle gewollt: (1) **Gültiges GPX nach jedem
+Punkt** – Kopf plus festes Ende, jeder Punkt wird davor geschrieben und mit `synchronize()` gesichert (Cachebox
+schreibt auch vor das Ende; ob und wann es sichert, ist nicht nachgesehen). Ein Abbruch durch iOS kostet so keinen Punkt, und eine
+offene Aufzeichnung (`tracks.activeFile`) wird beim nächsten Start geschlossen, sichtbar gemacht und gemeldet, **nicht**
+fortgesetzt. (2) **Pause beginnt ein neues `<trkseg>`**, damit weder Linie noch Länge über die Lücke gehen. (3) Schon
+die **erste** gute Position wird geschrieben (Cachebox merkt sie nur als Bezug). (4) Positionen mit Genauigkeit über
+50 m oder negativer Genauigkeit werden übergangen. (5) Der **Anstieg** zählt nur hinauf und ab 10 m (Cachebox: beide
+Richtungen, 25 m). (6) „Speichern“ aus `tracks-04` ist Teilen, „Entfernen“ ist Ausblenden – Cachebox' Entladen eines
+geladenen Tracks gibt es nicht, weil es kein Laden gibt. Im Hintergrund (`allowsBackgroundLocationUpdates` +
+`showsBackgroundLocationIndicator`, nur solange wirklich aufgezeichnet wird, nicht in der Pause) läuft sie weiter; der
+Zwecktext von `NSLocationWhenInUseUsageDescription` nennt das Aufzeichnen. Zwei Fallen: der Schluss
+`location.onPositionChanged` ist nur einer – wer ihn setzt, überschreibt den anderen Nutzer; und `addOverlay` legt neue
+Kachel-Overlays über die Track-Linien (siehe oben). Nicht gebaut: GPX-Tracks **laden** (`tracks-02`) und Tracks
+**erzeugen** (`tracks-03`: Punkt zu Punkt, Projektion, Kreis). Dateien sind in der Dateien-App **nicht** zu sehen
+(kein `UIFileSharingEnabled`, bewusst – es würde den ganzen Dokumentordner samt Datenbanken freigeben); herauskommen sie
+über „Teilen“. Geprüft: 17 Tests in CacheboxCore (Zahlen- und Zeitformat, Dateiname, gültiges GPX nach jedem Punkt,
+Pause als Segment, abgeschnittene Datei, doppelte Dateinamen, GPX 1.1 lesen, Punktabstand, Genauigkeit, Anstieg,
+Umbenennen/Löschen) und im Simulator mit einer simulierten Route (8 m/s) auf der Bremer Karte: Start, Pause,
+Fortsetzen, Beenden, Start mit der App, Linie wächst live und liegt über Kacheln und Beschriftung, auch nach einem
+Wechsel der Kartendarstellung, Liste, Umbenennen, Löschen (Datei weg), Einstellungsseite, **App mitten in der
+Aufzeichnung beendet** (Datei gültig, 70 Punkte, ein Segment) und Meldung beim Neustart. Nicht geprüft: **echtes Gerät**
+(echtes GPS-Zittern, Akku, ob iOS die Aufzeichnung im Hintergrund wirklich am Leben lässt, Sperrbildschirm), iPad,
+VoiceOver, Teilen-Dialog (nur im Code), Hintergrundbetrieb im Simulator, sehr lange Tracks (tausende Punkte: die Liste
+liest beim Öffnen alle Dateien, `TrackModel.reload`), Standard-Funktionsumfang (Tracks ist „Erweitert“), Dunkelmodus.
+Anleitung um „Tracks aufzeichnen“ samt zwei Screenshots (`tracks.png`, `karte-track.jpg`) ergänzt; Website:
+`tracks-01`/`tracks-04` auf erledigt, `tracks-02`/`-03` offen.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,

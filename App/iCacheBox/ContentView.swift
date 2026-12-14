@@ -29,7 +29,7 @@ struct ContentView: View {
             if let renderer = model.renderer {
                 MapsforgeMapView(renderer: renderer, center: model.center, mapScale: model.scale,
                                  markers: markers,
-                                 location: state.location, target: state.target?.coordinate,
+                                 location: state.location, tracks: state.tracks, target: state.target?.coordinate,
                                  followsPosition: mapState == .gps, alignsToHeading: model.alignsToCompass,
                                  chromeInsets: chromeInsets,
                                  onSelect: { state.select($0, show: .map, onMap: true) },
@@ -91,7 +91,7 @@ struct ContentView: View {
                 guard focus.isExplicit else { return }
                 mapState = .free
             }
-            model.focus(on: focus.coordinate)
+            model.focus(on: focus.coordinate, zoom: focus.zoom)
         }
         .onChange(of: mapState) { mapState.save() }
         // without location access there is nothing to follow
@@ -376,7 +376,7 @@ final class MapModel {
 
     /// Centers the map on a place (the selected cache). If the chosen map does not cover it, another map that does
     /// is chosen; if none does, the map still moves there (the marker shows the place) and says that a map is missing.
-    func focus(on coordinate: Coordinate) {
+    func focus(on coordinate: Coordinate, zoom: Double? = nil) {
         let point = LatLong(latitude: coordinate.latitude, longitude: coordinate.longitude)
         focusTarget = point
         let covers = { (map: URL) in self.bounds[map]?.contains(point) == true }
@@ -389,7 +389,7 @@ final class MapModel {
         } else if renderer == nil || loadedMap != selectedMap {
             pendingFocus = point     // the first or the running load starts there
         } else {
-            center = MapCenterRequest(latitude: point.latitude, longitude: point.longitude, resetZoom: false)
+            center = MapCenterRequest(latitude: point.latitude, longitude: point.longitude, resetZoom: false, zoom: zoom)
         }
     }
 

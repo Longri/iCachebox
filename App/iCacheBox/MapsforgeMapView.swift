@@ -57,6 +57,8 @@ struct MapsforgeMapView: UIViewRepresentable {
     /// Source of the own position, drawn as an arrow in the direction the user looks. Observed by the coordinator
     /// itself, so that a new heading does not rebuild the whole map view with its thousands of markers.
     var location: LocationModel?
+    /// The tracks to draw (`MapTracks.swift`); the map watches them itself.
+    var tracks: TrackModel?
     /// Target of the selected cache; an arrow at the map edge points to it while it is off the screen.
     var target: Coordinate?
     /// GPS mode: the map keeps the own position in the middle.
@@ -138,7 +140,8 @@ struct MapsforgeMapView: UIViewRepresentable {
                 overlay.previousTiles = oldTiles.cache
             }
             mapView.resetLabels()
-            mapView.addOverlay(overlay, level: .aboveLabels)
+            // at the bottom: the tracks are drawn over the tiles, however often the tiles are replaced
+            mapView.insertOverlay(overlay, at: 0, level: .aboveLabels)
             if let old = c.overlay { mapView.removeOverlay(old) }
             c.overlay = overlay
         }
@@ -159,6 +162,7 @@ struct MapsforgeMapView: UIViewRepresentable {
         }
         c.update(markers, on: mapView)
         c.observe(location, on: mapView)
+        c.observe(tracks, on: mapView)
         c.target = target
         c.followPosition(on: mapView)
         c.alignToHeading(on: mapView)
@@ -170,6 +174,9 @@ struct MapsforgeMapView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var overlay: MapsforgeTileOverlay?
+        /// The track model whose shapes are on the map, and the lines drawn for each (`MapTracks.swift`).
+        var tracks: TrackModel?
+        var trackOverlays: [String: (version: Int, lines: [MKPolyline])] = [:]
         var centerID: UUID?
         var onSelect: (CacheSummary) -> Void = { _ in }
         var onShowDetails: (CacheSummary) -> Void = { _ in }
@@ -625,6 +632,7 @@ struct MapsforgeMapView: UIViewRepresentable {
                                                 labels: map?.labelStore,
                                                 onLabels: { [weak map] in map?.labelsNeedUpdate() })
             }
+            if let line = overlay as? MKPolyline { return trackRenderer(for: line) }
             return MKOverlayRenderer(overlay: overlay)
         }
     }

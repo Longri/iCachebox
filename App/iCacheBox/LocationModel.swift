@@ -33,8 +33,12 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
     /// Below this speed the compass gives the heading (Cachebox setting `HardwareCompassLevel`, 5 km/h).
     static let compassSpeedLimit = 5.0 / 3.6
 
-    /// Called after every new fix (Cachebox `PositionChangedListeners`), for the approach notification.
+    /// Called after every new fix (Cachebox `PositionChangedListeners`), for the approach notification and the track
+    /// recorder.
     @ObservationIgnored var onPositionChanged: (() -> Void)?
+    /// The last fix with everything the track recorder writes (time, height, GPS course, speed, accuracy). Not
+    /// observed: it changes with every fix, and the views read the single values above.
+    @ObservationIgnored private(set) var lastFix: TrackFix?
 
     @ObservationIgnored private let manager = CLLocationManager()
     /// Last heading of each source; −1/nil = none yet.
@@ -43,6 +47,7 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var isUpdating = false
     /// The approach notification asked for background updates; applied as soon as there is permission.
     @ObservationIgnored private var wantsBackgroundUpdates = false
+    @ObservationIgnored private var wantsIndicator = false
     @ObservationIgnored private let hasCompass = CLLocationManager.headingAvailable()
 
     override init() {
@@ -78,14 +83,19 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
     }
 
     /// Keeps the position updates running while the app is in the background, so that the approach notification
-    /// also comes with the screen locked (`ApproachOptions.worksInBackground`). Needs the background mode
-    /// `location` in `iCacheBox-Info.plist`; iOS shows its blue location indicator while this is on and stops the
-    /// updates again as soon as the user quits the app.
-    func setBackgroundUpdates(_ enabled: Bool) {
+    /// also comes with the screen locked (`ApproachOptions.worksInBackground`) and a track keeps being recorded.
+    /// Needs the background mode `location` in `iCacheBox-Info.plist`; iOS stops the updates again as soon as the
+    /// user quits the app. `showsIndicator` asks for the blue bar (or pill) for the time the app is in the
+    /// background: a recording is something the user should see running.
+    func setBackgroundUpdates(_ enabled: Bool, showsIndicator: Bool = false) {
         wantsBackgroundUpdates = enabled
+        wantsIndicator = showsIndicator
         let authorized = manager.authorizationStatus == .authorizedWhenInUse
             || manager.authorizationStatus == .authorizedAlways
         let value = enabled && authorized
+        if manager.showsBackgroundLocationIndicator != (value && showsIndicator) {
+            manager.showsBackgroundLocationIndicator = value && showsIndicator
+        }
         guard manager.allowsBackgroundLocationUpdates != value else { return }
         manager.allowsBackgroundLocationUpdates = value
         // iOS may pause the updates for good when it thinks the user stopped moving
@@ -137,7 +147,7 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
                 self.updateHeading()
             }
             self.start()
-            self.setBackgroundUpdates(self.wantsBackgroundUpdates)
+            self.setBackgroundUpdates(self.wantsBackgroundUpdates, showsIndicator: self.wantsIndicator)
         }
     }
 
@@ -148,7 +158,10 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
         let speed = location.speed >= 0 ? location.speed : nil
         let course = location.course >= 0 ? location.course : nil
         let altitude = location.verticalAccuracy > 0 ? location.altitude : nil
+        let fix = TrackFix(coordinate: coordinate, altitude: altitude, time: location.timestamp, course: course,
+                           speed: speed, accuracy: accuracy)
         Task { @MainActor in
+            self.lastFix = fix
             if self.coordinate != coordinate { self.coordinate = coordinate }
             if self.accuracy != accuracy { self.accuracy = accuracy }
             if self.speed != speed { self.speed = speed }

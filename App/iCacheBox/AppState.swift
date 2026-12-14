@@ -5,6 +5,8 @@ import SwiftUI
 /// re-centers a map the user has moved meanwhile.
 struct MapFocus: Equatable {
     let coordinate: Coordinate
+    /// A tile zoom level to show it at, where the zoom is to change as well (a track shown as a whole).
+    var zoom: Double?
     /// Asked for with "Auf der Karte": the map leaves the GPS mode for it. A focus that only comes from a changed
     /// selection leaves a map in GPS mode at the own position (Cachebox `MapView.setSelectedCache`).
     var isExplicit = false
@@ -104,6 +106,8 @@ final class AppState {
     let trackables = TrackableModel()
     /// The lines of the solver of the selected cache (Cachebox `Solver2View`).
     let solver = SolverModel()
+    /// The track being recorded and the recorded ones (Cachebox `TrackRecorder`, `TrackList`).
+    let tracks = TrackModel()
     /// The bulk log the trackable list is to open (Cachebox menu "Alle: Notiz"/"Besucht"/"Abgelegt").
     var trackableBulkType: TrackableLogType?
     /// The parking place is the navigation target (Cachebox selects its pseudo cache "CBPark" instead).
@@ -139,7 +143,12 @@ final class AppState {
         // whenever a list is (re)opened, also after an import, its remembered cache becomes the selection
         lists.onOpen = { [weak self] in self?.restoreSelection() }
         // every fix is measured against the selected cache (Cachebox `GlobalLocationReceiver.positionChanged`)
-        location.onPositionChanged = { [weak self] in self?.checkApproach() }
+        location.onPositionChanged = { [weak self] in
+            self?.checkApproach()
+            if let self, let fix = self.location.lastFix { self.tracks.handle(fix) }
+        }
+        // the position has to run in the background while a track is recorded
+        tracks.onActivityChange = { [weak self] in self?.updateApproachWatching() }
         // after the lists are open, so that the migration out of them has run: otherwise the first
         // upload would carry only half of what the user has
         cloud.use(lists.userData)
@@ -233,10 +242,13 @@ final class AppState {
     }
 
     /// Starts or stops watching the distance to the selected cache; called at launch and after a change of the
-    /// approach settings.
+    /// approach settings, and when a track recording starts, pauses or stops (it needs the position as well).
     func updateApproachWatching() {
-        location.setBackgroundUpdates(approach.options.isOn && approach.options.worksInBackground)
-        if approach.options.isOn { location.start() }
+        // a recording runs in the background whatever the approach setting says, and shows iOS's blue bar
+        let recording = tracks.needsPosition
+        location.setBackgroundUpdates(recording || (approach.options.isOn && approach.options.worksInBackground),
+                                      showsIndicator: recording)
+        if approach.options.isOn || recording { location.start() }
         // measure against the known position at once, so that a changed setting does not first have to wait for a
         // fix — standing outside the circle now, the next approach notifies
         checkApproach()
@@ -250,8 +262,10 @@ final class AppState {
 
     /// Centres the map on a coordinate and shows it, also out of the GPS mode (Cachebox: the solver's "Kartenmittelpunkt
     /// festlegen" and `ShowMap.action.execute()`).
-    func showOnMap(_ coordinate: Coordinate) {
-        mapFocus = MapFocus(coordinate: coordinate, isExplicit: true)
+    func showOnMap(_ coordinate: Coordinate, zoom: Double? = nil) {
+        var focus = MapFocus(coordinate: coordinate, isExplicit: true)
+        focus.zoom = zoom
+        mapFocus = focus
         show(.map)
     }
 

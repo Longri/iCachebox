@@ -30,7 +30,7 @@ extension AppState {
         case .uploadDrafts: drafts.pendingCount > 0 && canUploadDrafts
         case .quickDraft: selectedCache != nil
         // not built yet
-        case .tracks, .photo, .video, .voiceNote, .settings, .help: false
+        case .photo, .video, .voiceNote, .settings, .help: false
         }
     }
 
@@ -53,7 +53,7 @@ extension AppState {
             listUI.showFilter = true
         case .addWaypoint: addWaypoint()
         case .uploadDrafts: Task { await uploadAllDrafts() }
-        case .tracks, .photo, .video, .voiceNote, .settings, .help: break
+        case .photo, .video, .voiceNote, .settings, .help: break
         }
     }
 
@@ -90,7 +90,7 @@ extension AppState {
     /// Cheap check for the three dots on the button (without building the entries).
     func hasContextMenu(_ view: MainView) -> Bool {
         switch view {
-        case .cacheList, .map, .compass, .drafts, .trackables: true
+        case .cacheList, .map, .compass, .drafts, .trackables, .tracks: true
         case .solver2: selectedCache != nil
         case .description, .waypoints, .logs, .spoiler: selectedCache != nil
         case .more: false
@@ -125,6 +125,8 @@ extension AppState {
             return ViewContextMenu(title: "Solver 2", entries: solverEntries)
         case .trackables:
             return ViewContextMenu(title: "Trackables", entries: trackableEntries)
+        case .tracks:
+            return ViewContextMenu(title: "Tracks", entries: trackEntries)
         case .more:
             return nil
         }
@@ -306,6 +308,9 @@ extension AppState {
                       runsImmediately: true) { model.alignsToCompass.toggle() },
             MenuEntry("WP vom Kartenmittelpunkt", systemImage: "mappin.and.ellipse", isDisabled: selectedCache == nil,
                       level: .advanced) { [weak self] in self?.addWaypointAtMapCenter() },
+            // Cachebox `ShowMap.getContextMenu`: the submenu "TrackRecorder" with start, pause/continue and stop
+            MenuEntry("Track aufzeichnen", systemImage: "record.circle", id: "track-recorder", level: .advanced,
+                      entries: trackRecorderEntries),
         ]
         return entries.shown(at: featureLevel)
     }
