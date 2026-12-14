@@ -112,7 +112,16 @@ struct ImportView: View {
             let typed = newName.trimmingCharacters(in: .whitespaces)
             name = typed.isEmpty ? uniqueNewName() : typed
         }
-        lists.importFiles(urls, into: name)
+        // a GPX track that was picked here goes to the tracks; the rest are caches
+        let tracksPicked = urls.filter { TrackGPXReader.looksLikeTrack(at: $0) }
+        if !tracksPicked.isEmpty { Task { await state.tracks.importFiles(tracksPicked) } }
+        let cachesPicked = urls.filter { !tracksPicked.contains($0) }
+        guard !cachesPicked.isEmpty else {
+            state.show(.tracks)
+            if isSheet { dismiss() }
+            return
+        }
+        lists.importFiles(cachesPicked, into: name)
         state.show(.cacheList)
         if isSheet { dismiss() }
     }

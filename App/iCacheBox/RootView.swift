@@ -22,6 +22,12 @@ struct RootView: View {
             // ASWebAuthenticationSession itself
             guard url.isFileURL else { return }
             let fromInbox = url.path.contains("/Inbox/")
+            // a GPX file with a track and no caches is a track: it goes to the track list, not to the caches
+            if TrackGPXReader.looksLikeTrack(at: url) {
+                Task { await state.tracks.importFiles([url], removeSource: fromInbox) }
+                state.show(.tracks)
+                return
+            }
             state.lists.importFiles([url], into: state.lists.currentName, removeAfterImport: fromInbox)
             state.show(.cacheList)
         }
@@ -77,6 +83,8 @@ private struct MainScreen: View {
         .task {
             // the approach notification needs the position, also before a view asked for it
             state.updateApproachWatching()
+            // the tracks switched on are drawn from the start, not only once the track list has been opened
+            Task { await state.tracks.reload() }
             // Cachebox `TrackRecorderStartup`
             if state.tracks.startsWithApp { state.startTrackRecording() }
             // the sign-in of the last launch: name from UserDefaults, numbers from the API

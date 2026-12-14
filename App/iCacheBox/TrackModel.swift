@@ -78,6 +78,8 @@ final class TrackModel {
     private(set) var isLoading = false
     /// Something the user should be told: a recording that was cut short, a file that could not be written.
     var message: String?
+    /// The file dialog for "load a GPX track" is up (set by the menu entry, shown by `TracksView`).
+    var showsImporter = false
 
     var distance: Int {
         didSet { UserDefaults.standard.set(distance, forKey: Keys.distance) }
@@ -250,6 +252,40 @@ final class TrackModel {
         summaries = result.0
         loaded = result.1
         isLoading = false
+    }
+
+    /// Loads GPX tracks from other places into `Documents/Tracks` and shows them on the map. Files that are not
+    /// tracks are reported in `message` and the rest still loads. `removeSource` is for the app's own Inbox copy of a
+    /// file that was shared to the app. Returns the new files.
+    @discardableResult
+    func importFiles(_ sources: [URL], removeSource: Bool = false) async -> [URL] {
+        let store = store
+        let outcome = await Task.detached(priority: .userInitiated) { () -> ([URL], [String]) in
+            var imported: [URL] = []
+            var failures: [String] = []
+            for source in sources {
+                // a file from the file dialog belongs to another app until the access is asked for
+                let scoped = source.startAccessingSecurityScopedResource()
+                defer {
+                    if scoped { source.stopAccessingSecurityScopedResource() }
+                    if removeSource { try? FileManager.default.removeItem(at: source) }
+                }
+                do {
+                    imported.append(try store.importTrack(from: source).url)
+                } catch let error as TrackImportError {
+                    failures.append(error.localizedDescription)
+                } catch {
+                    failures.append("„\(source.deletingPathExtension().lastPathComponent)“ ließ sich nicht laden: "
+                                    + error.localizedDescription)
+                }
+            }
+            return (imported, failures)
+        }.value
+        for url in outcome.0 { visible.insert(url.lastPathComponent) }
+        if !outcome.0.isEmpty { saveVisible() }
+        if !outcome.1.isEmpty { message = outcome.1.joined(separator: "\n\n") }
+        await reload()
+        return outcome.0
     }
 
     func isVisible(_ url: URL) -> Bool { visible.contains(url.lastPathComponent) }

@@ -43,7 +43,48 @@ public struct TrackStore: Sendable {
         }
     }
 
+    /// Takes a GPX file from somewhere else (Files, Mail, "Share › iCacheBox") into the folder: the track has to
+    /// have points, the file is copied byte for byte (extensions of other apps stay), and a name that is taken
+    /// gets " 2", " 3", … – a loaded file never replaces another.
+    public func importTrack(from source: URL) throws -> (url: URL, track: Track) {
+        let data = try Data(contentsOf: source)
+        let base = Self.sanitized(source.deletingPathExtension().lastPathComponent)
+        let stem = base.isEmpty ? "Track" : base
+        let track: Track
+        do {
+            track = try TrackGPXReader.read(data: data, name: stem)
+        } catch {
+            throw TrackImportError.notGPX(name: stem)
+        }
+        guard !track.isEmpty else { throw TrackImportError.noTrack(name: stem) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var target = directory.appendingPathComponent(stem + ".gpx")
+        var number = 2
+        while FileManager.default.fileExists(atPath: target.path) {
+            target = directory.appendingPathComponent("\(stem) \(number).gpx")
+            number += 1
+        }
+        try data.write(to: target, options: .atomic)
+        return (target, Track(name: target.deletingPathExtension().lastPathComponent, segments: track.segments))
+    }
+
     public func delete(_ url: URL) throws {
         try FileManager.default.removeItem(at: url)
+    }
+}
+
+/// Why a file could not be loaded as a track.
+public enum TrackImportError: LocalizedError, Equatable {
+    case notGPX(name: String)
+    case noTrack(name: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notGPX(let name):
+            "„\(name)“ ist keine lesbare GPX-Datei."
+        case .noTrack(let name):
+            "„\(name)“ enthält weder einen Track noch eine Route mit Punkten. Einzelne Wegpunkte "
+                + "werden nicht geladen."
+        }
     }
 }

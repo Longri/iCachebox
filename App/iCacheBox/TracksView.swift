@@ -8,8 +8,9 @@ import SwiftUI
 ///
 /// Deviations from Cachebox: the recorder is a panel at the top of this view (Cachebox has it in the map menu –
 /// the map menu has the same entries here); "save" is "share", which also reaches the Files app and other
-/// apps; "unload" is "hide on the map" because the file stays where it is; no loading of GPX files from other
-/// places and no generating of tracks yet. The files live in `Documents/Tracks`, so the Files app shows them.
+/// apps; "unload" is "hide on the map" because the file stays where it is. GPX files from other places are
+/// loaded with "Load a GPX track" or "Share › iCacheBox" (a copy goes into the folder, switched on on the map).
+/// No generating of tracks yet. The files live in `Documents/Tracks`; the Files app does not show that folder.
 struct TracksView: View {
     @Environment(AppState.self) private var state
     @State private var renaming: TrackSummary?
@@ -23,11 +24,20 @@ struct TracksView: View {
             List {
                 CacheboxListText("Aufzeichnung", isHeader: true)
                 recorder
-                CacheboxListText("Aufgezeichnete Tracks", isHeader: true)
+                Button {
+                    tracks.showsImporter = true
+                } label: {
+                    Label("GPX-Track laden …", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(Color(white: 0.12))
+                }
+                .cacheboxListRow(index: 2)
+                CacheboxListText("Aufgezeichnete und geladene Tracks", isHeader: true)
                 if tracks.summaries.isEmpty {
                     CacheboxListText(tracks.isLoading ? "Lade …"
-                                     : "Noch kein Track aufgezeichnet. Eine Aufzeichnung schreibt die Punkte in eine "
-                                     + "GPX-Datei, auch bei gesperrtem Bildschirm.")
+                                     : "Noch kein Track da. Eine Aufzeichnung schreibt die Punkte in eine GPX-Datei, "
+                                     + "auch bei gesperrtem Bildschirm; eine GPX-Datei von woanders lädst du mit "
+                                     + "„GPX-Track laden“.")
                 }
                 ForEach(Array(tracks.summaries.enumerated()), id: \.element.id) { index, summary in
                     CacheboxMenuButton {
@@ -64,6 +74,11 @@ struct TracksView: View {
             .environment(\.colorScheme, .light)
         }
         .task { await tracks.reload() }
+        .fileImporter(isPresented: Binding(get: { tracks.showsImporter }, set: { tracks.showsImporter = $0 }),
+                      allowedContentTypes: [ImportView.gpxType, .xml], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            Task { await tracks.importFiles(urls) }
+        }
         .alert("Track umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                presenting: renaming) { summary in
             TextField("Name", text: $newName)
@@ -262,6 +277,9 @@ extension AppState {
     var trackEntries: [MenuEntry] {
         trackRecorderEntries + [
             .divider("track-list"),
+            MenuEntry("GPX-Track laden …", systemImage: "square.and.arrow.down", id: "track-load") { [weak self] in
+                self?.tracks.showsImporter = true
+            },
             MenuEntry("Liste aktualisieren", systemImage: "arrow.clockwise", id: "track-reload") { [weak self] in
                 guard let self else { return }
                 Task { await self.tracks.reload() }

@@ -220,4 +220,89 @@ struct TrackTests {
         #expect(TrackStore.sanitized("a\nb") == "a-b")
         #expect(TrackStore.sanitized(String(repeating: "x", count: 300)).count == 100)
     }
+
+    // MARK: Loading a file
+
+    private let sampleGPX = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <gpx version="1.1" creator="Other App" xmlns="http://www.topografix.com/GPX/1/1">
+      <wpt lat="53.0" lon="8.0"><name>Nur ein Wegpunkt</name></wpt>
+      <trk><name>Runde</name><trkseg>
+        <trkpt lat="53.0758" lon="8.8072"><ele>10</ele></trkpt>
+        <trkpt lat="53.0760" lon="8.8075"><ele>12</ele></trkpt>
+      </trkseg></trk>
+    </gpx>
+    """
+
+    private func write(_ text: String, named name: String, in dir: URL) throws -> URL {
+        let url = dir.appendingPathComponent(name)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    @Test func aLoadedFileIsCopiedUnchanged() throws {
+        let source = try write(sampleGPX, named: "Runde.gpx", in: tempDirectory())
+        let store = TrackStore(directory: tempDirectory().appendingPathComponent("Tracks"))
+        let (url, track) = try store.importTrack(from: source)
+        #expect(url.lastPathComponent == "Runde.gpx")
+        #expect(track.pointCount == 2)
+        #expect(try Data(contentsOf: url) == Data(contentsOf: source))
+        #expect(store.files().count == 1)
+    }
+
+    @Test func aLoadedFileNeverReplacesAnother() throws {
+        let source = try write(sampleGPX, named: "Runde.gpx", in: tempDirectory())
+        let store = TrackStore(directory: tempDirectory())
+        let first = try store.importTrack(from: source).url
+        let second = try store.importTrack(from: source).url
+        let third = try store.importTrack(from: source).url
+        #expect([first, second, third].map(\.lastPathComponent) == ["Runde.gpx", "Runde 2.gpx", "Runde 3.gpx"])
+    }
+
+    @Test func aFileWithoutATrackOrWithoutXMLIsRefused() throws {
+        let dir = tempDirectory()
+        let store = TrackStore(directory: tempDirectory())
+        let waypointsOnly = try write("""
+            <gpx version="1.1"><wpt lat="1" lon="2"><name>x</name></wpt></gpx>
+            """, named: "Nur.gpx", in: dir)
+        #expect(throws: TrackImportError.noTrack(name: "Nur")) { try store.importTrack(from: waypointsOnly) }
+        let junk = try write("das ist keine Datei", named: "Müll.gpx", in: dir)
+        #expect(throws: TrackImportError.notGPX(name: "Müll")) { try store.importTrack(from: junk) }
+        #expect(store.files().isEmpty)
+    }
+
+    @Test func aRouteLoadsAsATrack() throws {
+        let source = try write("""
+            <gpx version="1.1"><rte><name>R</name>
+            <rtept lat="53.07" lon="8.80"/><rtept lat="53.08" lon="8.81"><ele>7</ele></rtept></rte></gpx>
+            """, named: "Plan.gpx", in: tempDirectory())
+        let (_, track) = try TrackStore(directory: tempDirectory()).importTrack(from: source)
+        #expect(track.pointCount == 2)
+        #expect(track.segments.count == 1)
+        #expect(TrackGPXReader.looksLikeTrack(at: source))
+    }
+
+    @Test func theNameOfALoadedFileIsMadeSafe() throws {
+        let source = try write(sampleGPX, named: "..hidden:Tour.GPX", in: tempDirectory())
+        let store = TrackStore(directory: tempDirectory())
+        #expect(try store.importTrack(from: source).url.lastPathComponent == "hidden-Tour.gpx")
+    }
+
+    @Test func trackFilesAreToldFromCacheFiles() throws {
+        let dir = tempDirectory()
+        let track = try write(sampleGPX, named: "a.gpx", in: dir)
+        let caches = try write("""
+            <gpx xmlns="http://www.topografix.com/GPX/1/0" xmlns:groundspeak="http://www.groundspeak.com/cache/1/0/1">
+            <wpt lat="1" lon="2"><name>GC1</name></wpt>
+            <trk><trkseg><trkpt lat="1" lon="2"/></trkseg></trk></gpx>
+            """, named: "pq.gpx", in: dir)
+        let wpts = try write("""
+            <gpx version="1.0"><wpt lat="1" lon="2"><name>GC1</name></wpt></gpx>
+            """, named: "w.gpx", in: dir)
+        let zip = try write(sampleGPX, named: "a.zip", in: dir)
+        #expect(TrackGPXReader.looksLikeTrack(at: track))
+        #expect(!TrackGPXReader.looksLikeTrack(at: caches))
+        #expect(!TrackGPXReader.looksLikeTrack(at: wpts))
+        #expect(!TrackGPXReader.looksLikeTrack(at: zip))
+    }
 }

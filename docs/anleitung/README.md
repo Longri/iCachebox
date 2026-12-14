@@ -844,9 +844,10 @@ Im Querformat steht der Kasten links neben dem Kompass.
 
 ## Tracks aufzeichnen
 
-![Die Trackliste mit laufender Aufzeichnung](bilder/tracks.png)
+![Die Trackliste](bilder/tracks.png)
 
-iCacheBox kann deinen Weg als **GPX-Track** aufzeichnen – wie Cachebox, nur mit ein paar Unterschieden (siehe unten).
+iCacheBox kann deinen Weg als **GPX-Track** aufzeichnen und GPX-Tracks von anderen Apps **laden** – wie Cachebox, nur
+mit ein paar Unterschieden (siehe unten).
 Die Liste der Tracks öffnest du über den **Navigations**-Knopf (nach links wischen oder im Menü **Tracks**). Sie
 erscheint ab dem Funktionsumfang **Erweitert**.
 
@@ -874,6 +875,22 @@ ist die Aufzeichnung nicht verloren: Die Datei ist nach **jedem** Punkt vollstä
 iCacheBox, dass die Aufzeichnung unterbrochen wurde. Sie wird nicht fortgesetzt; ein neuer Track beginnt nur, wenn du
 ihn startest.
 
+**GPX-Tracks laden:** Tracks von anderen Apps, Wanderportalen oder Freunden holst du auf zwei Wegen herein:
+
+- In der Trackliste **GPX-Track laden …** (oder im ⋯-Menü) öffnet die Dateiauswahl; du kannst mehrere Dateien auf einmal
+  wählen.
+- In der Dateien-App, in Mail oder in Safari **Teilen › iCacheBox** (oder „Öffnen in iCacheBox“) auf einer GPX-Datei.
+  Enthält die Datei einen Track und keine Caches, landet sie in der Trackliste und nicht in der Cacheliste.
+  (Auch die Dateiauswahl beim GPX-Import sortiert Tracks von Caches.)
+
+iCacheBox legt eine **Kopie** in seinem Track-Ordner an; die Datei bleibt, wie sie war. Hat schon ein Track den
+Namen, bekommt der neue ein „ 2“. Der Track ist danach gleich **auf der Karte eingeschaltet**. Gelesen werden
+`trk`-Tracks mit mehreren Teilstücken und auch **Routen** (`rte`), wie Planer sie ausgeben; einzelne Wegpunkte ohne Weg
+nicht. Eine Datei ohne Track oder Route lehnt die App mit einer Meldung ab, die anderen Dateien lädt sie trotzdem.
+
+Die eingeschalteten Tracks stehen beim **nächsten Start** wieder auf der Karte, ohne dass du die Trackliste öffnest –
+das ist das „automatisch laden“ von Cachebox. Was du ausblendest, bleibt aus.
+
 **Die Trackliste:** Ein Tipp auf eine Zeile öffnet ein Menü:
 
 - **Auf der Karte zeigen** springt zum Track und zoomt so, dass er ganz zu sehen ist.
@@ -891,7 +908,9 @@ Unterschiede zu Cachebox:
 - Auch die **erste** Position kommt in den Track.
 - Der **Anstieg** zählt nur, was du hinaufgestiegen bist, und erst ab 10 m Unterschied (Cachebox: beide Richtungen, 25 m).
 - Ungenaue Positionen (über 50 m) werden übergangen.
-- Fremde GPX-Tracks **laden** und Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis) gibt es noch nicht.
+- Geladene Tracks gelten wie aufgezeichnete: Sie liegen im selben Ordner und stehen in derselben Liste, sortiert nach
+  Name. Ein eigener Ordner für geladene Tracks, den Cachebox einstellt, fehlt.
+- Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis) gibt es noch nicht.
 
 ## Mein Parkplatz
 
@@ -1101,8 +1120,9 @@ fertigen Queries deines Kontos, ein Tipp lädt und importiert eine davon. Anlege
 sie weiter auf geocaching.com selbst (Premium-Mitgliedschaft).
 
 **Die Datei lässt sich nicht importieren.**
-iCacheBox braucht GPX-Dateien mit Geocaches (Groundspeak-Erweiterung). Reine Track- oder Routendateien enthalten
-keine Caches. Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an der das Lesen scheiterte.
+iCacheBox braucht für die Cacheliste GPX-Dateien mit Geocaches (Groundspeak-Erweiterung). Reine Track- oder
+Routendateien enthalten keine Caches; teilst du sie mit iCacheBox, landen sie in der **Trackliste** (siehe „Tracks
+aufzeichnen“). Ist die Datei beschädigt, nennt die Fehlermeldung die Zeile, an der das Lesen scheiterte.
 
 ## Noch nicht enthalten
 
@@ -1110,7 +1130,7 @@ Im Vergleich zu Cachebox für Android fehlen noch: die kleine Karte im Kompass, 
 Lock und Car, **Entwürfe als Entwürfe hochladen** (die Webseite kann das nicht – ein Log geht entweder
 fertig hinaus oder als Datei, siehe „Logs schreiben und hochladen“), der Solver 1
 (der Editor für den ganzen Text – die Zeilenliste des Solvers 2 kann alles, was er kann, und ist geplant als der
-einzige Solver), GPX-Tracks **laden** und Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis), Foto, Video und
+einzige Solver), Tracks **erzeugen** (Punkt zu Punkt, Projektion, Kreis), Foto, Video und
 Sprachnotiz. Diese Einträge stehen – je nach Funktionsumfang – in den Menüs und bei den
 Zusatzknöpfen schon ausgegraut an ihrem Platz. Auch die **Hilfe** unter Mehr ist noch leer; bis dahin ist diese
 Anleitung die Hilfe. Den Tag-/Nachtmodus von Cachebox gibt es nicht; die Knöpfe und der Kompass bleiben auch im

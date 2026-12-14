@@ -114,8 +114,10 @@ und werden durch einen eigenen Swift-Port von Mapsforge gerendert (CoreGraphics,
     `TrackFileWriter.swift` (GPX 1.0 mit Kopf und festem Ende; jeder Punkt wird vor das Ende geschrieben und mit
     `synchronize()` gesichert, die Datei ist also nach jedem Punkt gültig), `TrackFormat.swift` (Zahlen mit Punkt über
     Ganzzahlen, ISO-8601 UTC, Dateiname `Track_yyyy-MM-dd-HHmmss`), `TrackGPXReader.swift` (liest `trk/trkseg/trkpt`
-    mit ele/time/course/speed, übersteht abgeschnittene Dateien), `TrackStore.swift` (Dateien listen,
-    umbenennen, löschen)
+    mit ele/time/course/speed, übersteht abgeschnittene Dateien; liest auch `rte`/`rtept` als ein Teilstück;
+    `looksLikeTrack(at:)` = hat `<trk>`/`<rte>` und keine Groundspeak-Erweiterung, entscheidet, ob eine geteilte GPX
+    zu den Tracks oder zu den Caches geht), `TrackStore.swift` (Dateien listen, umbenennen, löschen,
+    `importTrack(from:)` kopiert eine fremde GPX byteweise in den Ordner, eindeutiger Name mit „ 2“, `TrackImportError`)
   - `Solver/` – der Solver (Cachebox `solver/*`, nur als Funktionsvorlage; eigener Parser, kein Code übernommen):
     `Solver.swift` (`Solver.solve(_:)` rechnet eine Liste von Zeilen und gibt je Zeile Ergebnis und Art – Wert,
     Fehler, fehlende Variablen – zurück, dazu `missingVariables` und `coordinate(atLine:)`; Tokenizer und
@@ -1502,8 +1504,8 @@ geladenen Tracks gibt es nicht, weil es kein Laden gibt. Im Hintergrund (`allows
 `showsBackgroundLocationIndicator`, nur solange wirklich aufgezeichnet wird, nicht in der Pause) läuft sie weiter; der
 Zwecktext von `NSLocationWhenInUseUsageDescription` nennt das Aufzeichnen. Zwei Fallen: der Schluss
 `location.onPositionChanged` ist nur einer – wer ihn setzt, überschreibt den anderen Nutzer; und `addOverlay` legt neue
-Kachel-Overlays über die Track-Linien (siehe oben). Nicht gebaut: GPX-Tracks **laden** (`tracks-02`) und Tracks
-**erzeugen** (`tracks-03`: Punkt zu Punkt, Projektion, Kreis). Dateien sind in der Dateien-App **nicht** zu sehen
+Kachel-Overlays über die Track-Linien (siehe oben). Nicht gebaut: Tracks **erzeugen** (`tracks-03`: Punkt zu
+Punkt, Projektion, Kreis); Laden steht im nächsten Absatz. Dateien sind in der Dateien-App **nicht** zu sehen
 (kein `UIFileSharingEnabled`, bewusst – es würde den ganzen Dokumentordner samt Datenbanken freigeben); herauskommen sie
 über „Teilen“. Geprüft: 17 Tests in CacheboxCore (Zahlen- und Zeitformat, Dateiname, gültiges GPX nach jedem Punkt,
 Pause als Segment, abgeschnittene Datei, doppelte Dateinamen, GPX 1.1 lesen, Punktabstand, Genauigkeit, Anstieg,
@@ -1516,6 +1518,30 @@ VoiceOver, Teilen-Dialog (nur im Code), Hintergrundbetrieb im Simulator, sehr la
 liest beim Öffnen alle Dateien, `TrackModel.reload`), Standard-Funktionsumfang (Tracks ist „Erweitert“), Dunkelmodus.
 Anleitung um „Tracks aufzeichnen“ samt zwei Screenshots (`tracks.png`, `karte-track.jpg`) ergänzt; Website:
 `tracks-01`/`tracks-04` auf erledigt, `tracks-02`/`-03` offen.
+
+GPX-Tracks laden (seit 14.12.2026, wie Cachebox `ShowTracks` „Track laden“; Website `tracks-02`): Die Trackliste hat
+den Knopf „GPX-Track laden …“ (auch im ⋯-Menü; `TrackModel.showsImporter`, Dateiauswahl über `.fileImporter`, mehrere
+Dateien), und „Teilen › iCacheBox“ schickt eine GPX, die einen Track und keine Caches enthält, dorthin statt in die
+Cacheliste (`RootView.onOpenURL` über `TrackGPXReader.looksLikeTrack`; auch die Dateiauswahl in `ImportView` sortiert so).
+Geladen wird eine **Kopie** in `Documents/Tracks` (byteweise, Erweiterungen anderer Apps bleiben), ein vergebener Name
+bekommt „ 2“, der Track wird gleich auf der Karte eingeschaltet; eine Datei ohne Weg wird mit Meldung abgelehnt, die
+übrigen laden trotzdem. Gelesen werden `trk` mit mehreren `trkseg` und Routen (`rte`) – Planer geben meist Routen
+aus; einzelne Wegpunkte nicht. „Automatisch beim Start“ (Cachebox: Track beim Start laden) ist `tracks.visible`: Was
+eingeschaltet ist, kommt wieder. **Dabei einen Fehler aus dem Aufzeichnen gefunden und behoben:** `TrackModel.reload()` lief nur im
+`.task` von `TracksView`, die erst entsteht, wenn man die Liste öffnet – eingeschaltete Tracks fehlten nach dem Start
+also auf der Karte, bis man die Trackliste einmal aufgerufen hatte (im Simulator beim ersten Aufzeichnungstest nicht
+aufgefallen, weil die Liste dort schon offen war). `RootView` lädt jetzt beim Start. Abweichungen: kein eigener Ordner für
+geladene Tracks (Cachebox kennt einen), keine Sortierung nach Datum (die Liste ist nach Name sortiert, neue Aufnahmen
+stehen oben, weil ihr Name das Datum trägt), kein Entladen ohne Datei (Ausblenden genügt), kein Aufteilen eines Tracks.
+Geprüft: sechs neue Tests in CacheboxCore (Kopie unverändert, Name nie überschrieben, Datei ohne Track/ohne XML, Name
+gehärtet, Track- von Cache-Dateien unterschieden, Route als Track; 437 Tests) und im Simulator: Datei über „Öffnen in
+iCacheBox“ geteilt (121 Punkte, 2,5 km, 2:00, Startzeit richtig), Route-Datei mit zwei Punkten, Neustart – alle
+eingeschalteten Tracks sind ohne Öffnen der Liste auf der Karte, der Dateidialog öffnet sich. Nicht geprüft: **die
+Auswahl einer Datei im Dateidialog** (der Simulator hat keine Dateien dafür; der Zugriff auf Dateien anderer Apps
+(`startAccessingSecurityScopedResource`) ist also nur im Code belegt), Dateien aus iCloud Drive, das Sortieren in der Dateiauswahl des GPX-Imports (nur im Code), sehr große Tracks
+(zehntausende Punkte: sie werden ganz gelesen und gezeichnet), Tracks mit Zeitzonen-Zeitstempeln außer `Z`,
+iPad, VoiceOver, echtes Gerät. Anleitung (Abschnitt „GPX-Tracks laden“, `tracks.png` neu) und Website
+(`tracks-02` erledigt) nachgezogen.
 
 Offen (Phase 2): die Zoomstufe des Renderers aus der Kamera statt aus MapKits `zoomScale` (siehe oben),
 Minikarte im Kompass, Theme-ZIPs direkt lesen, mehrere Karten gleichzeitig (MultiMapDataStore), Hillshading,
