@@ -15,6 +15,9 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.router.HighlightConditions;
 import com.vaadin.flow.router.RouterLayout;
 import com.vaadin.flow.router.RouterLink;
+import de.cachebox.website.legal.ImprintView;
+import de.cachebox.website.legal.PrivacyEnglishView;
+import de.cachebox.website.legal.PrivacyView;
 import de.cachebox.website.views.AboutView;
 import de.cachebox.website.views.ApiKeyView;
 import de.cachebox.website.views.FeaturesView;
@@ -102,6 +105,9 @@ public class MainLayout extends Div implements RouterLayout {
                 new Span("Cachebox – too many secrets."),
                 github,
                 android,
+                new RouterLink("Datenschutz", PrivacyView.class),
+                new RouterLink("Privacy Policy", PrivacyEnglishView.class),
+                new RouterLink("Impressum", ImprintView.class),
                 new Span("Kartendaten © OpenStreetMap-Mitwirkende"));
         footer.addClassName("site-footer");
         return footer;
