@@ -21,6 +21,7 @@ struct HTMLView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
+        context.coordinator.observe(view)
         return view
     }
 
@@ -86,11 +87,49 @@ struct HTMLView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         var loaded: String?
         var height: Binding<CGFloat>?
+        private var observations: [NSKeyValueObservation] = []
+        private var measuring = false
+        private var again = false
+
+        /// The page's height is not known once at `didFinish`: the web view starts with a zero frame, so the
+        /// page is first laid out at the wrong width, and pictures that are loaded later change the height
+        /// again. Everything that changes the content size - a new width, a picture arriving - measures anew.
+        func observe(_ view: WKWebView) {
+            observations = [
+                view.scrollView.observe(\.contentSize, options: [.new]) { [weak self, weak view] _, _ in
+                    if let view { self?.measure(view) }
+                },
+                view.observe(\.bounds, options: [.new]) { [weak self, weak view] _, _ in
+                    if let view { self?.measure(view) }
+                },
+            ]
+        }
+
+        /// The height of the content itself (`body`), not `documentElement.scrollHeight`, which is never smaller
+        /// than the web view and so could not shrink again.
+        func measure(_ view: WKWebView) {
+            guard !measuring else { again = true; return }
+            measuring = true
+            let script = """
+                (function () {
+                  var b = document.body; if (!b) return 0;
+                  return Math.ceil(Math.max(b.scrollHeight, b.getBoundingClientRect().height));
+                })()
+                """
+            view.evaluateJavaScript(script) { [weak self, weak view] value, _ in
+                guard let self else { return }
+                self.measuring = false
+                if self.again, let view { self.again = false; self.measure(view) }
+                guard let number = value as? NSNumber else { return }
+                let measured = CGFloat(truncating: number)
+                if let binding = self.height, abs(binding.wrappedValue - measured) > 0.5, measured > 0 {
+                    binding.wrappedValue = measured
+                }
+            }
+        }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            webView.evaluateJavaScript("document.documentElement.scrollHeight") { [weak self] value, _ in
-                if let value = value as? CGFloat { self?.height?.wrappedValue = value }
-            }
+            measure(webView)
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
