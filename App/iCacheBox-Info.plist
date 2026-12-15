@@ -46,7 +46,7 @@
 			</array>
 		</dict>
 	</array>
-	<!-- "Open in iCacheBox" for GPX files and pocket query ZIPs (Files, Mail, Safari downloads). -->
+	<!-- "Open in iCacheBox" for GPX files, ZIPs (pocket queries, maps, themes) and Mapsforge maps (Files, Mail, Safari downloads). -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -63,7 +63,7 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Pocket Query (ZIP)</string>
+			<string>ZIP (Pocket Query, Karte oder Design)</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -73,9 +73,38 @@
 				<string>public.zip-archive</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Mapsforge-Karte</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.mapsforge.map</string>
+			</array>
+		</dict>
 	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.mapsforge.map</string>
+			<key>UTTypeDescription</key>
+			<string>Mapsforge-Karte</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>map</string>
+				</array>
+			</dict>
+		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.topografix.gpx</string>

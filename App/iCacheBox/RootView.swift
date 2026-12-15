@@ -22,6 +22,11 @@ struct RootView: View {
             // ASWebAuthenticationSession itself
             guard url.isFileURL else { return }
             let fromInbox = url.path.contains("/Inbox/")
+            // a map, a ZIP with maps or a theme goes to the map folders; only the content tells it from a pocket query
+            if [.map, .theme].contains(MapLibrary.kind(of: url)) {
+                state.mapLibrary.importFiles([url], removeSource: fromInbox)
+                return
+            }
             // a GPX file with a track and no caches is a track: it goes to the track list, not to the caches
             if TrackGPXReader.looksLikeTrack(at: url) {
                 Task { await state.tracks.importFiles([url], removeSource: fromInbox) }
@@ -62,8 +67,14 @@ private struct MainScreen: View {
                     }
                 }
                 .overlay(alignment: .top) {
-                    ImportStatusCard()
-                        .animation(.default, value: state.lists.importStatus)
+                    VStack(spacing: 8) {
+                        ImportStatusCard()
+                            .animation(.default, value: state.lists.importStatus)
+                        if !state.mapLibrary.importStatusShownInline {
+                            MapImportStatusView(inline: false)
+                                .animation(.default, value: state.mapLibrary.importStatus)
+                        }
+                    }
                 }
             }
             if !keyboardShown {

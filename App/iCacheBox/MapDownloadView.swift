@@ -7,6 +7,8 @@ struct MapDownloadView: View {
     @State private var search = ""
     @State private var confirm: MapCatalogEntry?
     @State private var deleting: MapCatalogEntry?
+    @State private var showPicker = false
+    @State private var deletingOwn: OwnItem?
 
     private var library: MapLibrary { state.mapLibrary }
     private let language = Locale.current.language.languageCode?.identifier ?? "en"
@@ -14,6 +16,7 @@ struct MapDownloadView: View {
     var body: some View {
         // Cachebox day skin like the FZK download dialog: green, the entries as boxes
         List {
+            fileImportSection
             if let catalog = library.catalog {
                 if !installed.isEmpty {
                     CacheboxListText("Auf diesem Gerät", isHeader: true)
@@ -62,6 +65,22 @@ struct MapDownloadView: View {
         .navigationTitle("Karten und Themes")
         .refreshable { await library.loadCatalog() }
         .task { await library.loadCatalog() }
+        .onAppear { library.importStatusShownInline = true }
+        .onDisappear { library.importStatusShownInline = false }
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: [MapLibrary.mapType, .zip, .xml],
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            library.importFiles(urls)
+        }
+        .alert(deletingOwn.map { "„\($0.name)“ löschen?" } ?? "",
+               isPresented: Binding(get: { deletingOwn != nil }, set: { if !$0 { deletingOwn = nil } }),
+               presenting: deletingOwn) { item in
+            Button("Löschen", role: .destructive) { library.deleteOwn(item) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { item in
+            Text("Gibt \(Self.bytes(item.size)) frei. Die Datei ist nur auf diesem Gerät; sie lässt sich nur wieder "
+                 + "importieren, wenn du sie noch hast.")
+        }
         .safeAreaInset(edge: .bottom) {
             if let error = library.catalogError, library.catalog != nil {
                 Label(error, systemImage: "wifi.exclamationmark")
@@ -88,6 +107,49 @@ struct MapDownloadView: View {
         } message: { entry in
             Text(deleteMessage(entry))
         }
+    }
+
+    // MARK: - From files
+
+    /// Works without the catalog: a map from the Files app needs no network.
+    @ViewBuilder
+    private var fileImportSection: some View {
+        CacheboxListText("Aus Dateien", isHeader: true)
+        if library.importStatus != nil {
+            MapImportStatusView(inline: true).cacheboxPlainRow()
+        }
+        Button {
+            showPicker = true
+        } label: {
+            Label("Karte oder Design aus Datei …", systemImage: "doc.badge.plus")
+        }
+        .disabled(library.importStatus?.isRunning == true)
+        .cacheboxListRow(index: 0)
+        CacheboxListText("Eine Mapsforge-Karte (.map), ein ZIP mit Karten oder einem Design oder die XML-Datei eines "
+                         + "Designs – aus der Dateien-App, iCloud Drive, AirDrop oder per „Teilen › iCacheBox“. "
+                         + "Mehrere Dateien auf einmal sind möglich. Karten gibt es zum Beispiel bei OpenAndroMaps.")
+        if !library.ownItems.isEmpty {
+            CacheboxListText("Aus Dateien importiert", isHeader: true)
+            ForEach(Array(library.ownItems.enumerated()), id: \.element.id) { index, item in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name)
+                        Text("\(item.kind == .map ? "Karte" : "Design") · \(Self.bytes(item.size))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    iconButton("trash", "Löschen") { deletingOwn = item }
+                        .tint(.red)
+                }
+                .swipeActions {
+                    Button { deletingOwn = item } label: { Label("Löschen", systemImage: "trash") }
+                        .tint(.red)
+                }
+                .cacheboxListRow(index: index)
+            }
+        }
+        CacheboxDivider().cacheboxListDivider()
     }
 
     // MARK: - Rows

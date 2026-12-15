@@ -692,6 +692,17 @@ ganz Europa. Tippe auf den Pfeil neben einer Region. Große Karten (ab 100 MB) f
 nötigen Speicherplatz. Der Download läuft weiter, wenn du die App verlässt; der Stopp-Knopf hält ihn an, das
 Abspielsymbol setzt ihn fort. Mit der ersten Karte lädt iCacheBox das passende Design „Standard-Design V5“ mit.
 
+**Karten und Designs aus Dateien:** Hast du eine Karte schon als Datei – etwa von OpenAndroMaps –, brauchst du den
+Katalog nicht. Oben in **Karten und Themes** steht **Karte oder Design aus Datei …**; wähle eine Mapsforge-Karte
+(`.map`), ein ZIP mit Karten oder einem Design oder die XML-Datei eines Designs, auch mehrere auf einmal. Dasselbe
+geht mit **Teilen › iCacheBox** aus der Dateien-App, Mail, AirDrop oder Safari. Ein ZIP wird am Inhalt erkannt:
+Mit einer `.map` ist es eine Karte, mit GPX-Dateien eine Pocket Query (die kommt wie bisher in die Cacheliste),
+mit einem Render-Theme ein Design. Beim Import zeigt eine Karte den Fortschritt; **Auf der Karte zeigen** stellt
+das Neue gleich ein. Was aus Dateien kam, steht unter **Aus Dateien importiert** und lässt sich dort löschen. Eine
+Datei, die keine gültige Karte ist, wird abgelehnt. Heißt eine Datei wie eine Karte aus dem Katalog, bekommt sie
+einen eigenen Namen („… 2“); eine früher importierte Karte gleichen Namens wird dagegen ersetzt – so lässt sich
+eine neue Ausgabe einspielen.
+
 **Karte anzeigen:** Der Navigations-Knopf zeigt die **Karte**. Über das Ebenen-Symbol unter dem GPS-Knopf – oder im
 Menü des Navigations-Knopfs, wenn die Karte zu sehen ist – wählst du die Karte, das Theme und den Stil, schaltest
 **Nach Kompass ausrichten** ein (siehe unten) oder legst einen Wegpunkt in der Kartenmitte an.

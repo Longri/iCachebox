@@ -95,7 +95,7 @@ struct ImportView: View {
         .sheet(isPresented: $showDownload) {
             CacheDownloadView().presentationBackground(Color.cacheboxActivity)
         }
-        .fileImporter(isPresented: $showPicker, allowedContentTypes: [Self.gpxType, .zip, .xml],
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: [Self.gpxType, .zip, .xml, MapLibrary.mapType],
                       allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             start(urls)
@@ -104,6 +104,14 @@ struct ImportView: View {
     }
 
     private func start(_ urls: [URL]) {
+        // maps and themes can come through here as well; the content tells a ZIP with a map from a pocket query
+        let mapFiles = urls.filter { [.map, .theme].contains(MapLibrary.kind(of: $0)) }
+        if !mapFiles.isEmpty { state.mapLibrary.importFiles(mapFiles) }
+        let urls = urls.filter { !mapFiles.contains($0) }
+        guard !urls.isEmpty else {
+            if isSheet { dismiss() }
+            return
+        }
         let name: String?
         switch target {
         case .current where lists.currentName != nil: name = lists.currentName

@@ -396,6 +396,28 @@ Bewusste Abweichung: ohne Menü-Callback nimmt `RenderTheme.load` den Default-St
 Kachel ihre Labels, das Ergebnis hängt also von der Render-Reihenfolge ab. Theme-XML mit doppelten Attributen
 (Freizeitkarte V5) lehnt `XMLParser` ab; `RenderTheme.load` versucht es dann ohne sie (`DuplicateAttributeRepair`).
 
+Karten und Designs aus Dateien (seit 15.12.2026, nicht in Cachebox): `MapLibrary+Import.swift` nimmt eine `.map`, ein
+ZIP mit Karten oder einem Design und die XML eines Designs an – über „Karte oder Design aus Datei …“ in Karten und
+Themes, „Teilen › iCacheBox“ (`RootView.onOpenURL`) und den GPX-Import (`ImportView`). Was für eine Datei es ist, entscheidet
+der Inhalt (`MapImportClassifier` in CacheboxCore: `.map` zuerst, dann GPX = Pocket Query, dann `<rendertheme`),
+weil dieselbe ZIP-Endung Pocket Queries, Karten und Designs trägt. Die Dateien landen in `Documents/Maps` bzw.
+`Themes` wie die Downloads, der Entpacker (`MapLibrary.unpack`) ist derselbe; eine Karte wird erst nach gelesenem
+Kopf (`MapFile`) an ihren Platz gestellt, ein Ablehnen lässt nichts liegen. Kopiert wird in 4-MB-Schritten mit
+Fortschritt, im Hintergrund-Task, mit `NSFileCoordinator` (iCloud Drive) und Prüfung des freien Platzes; Abbruch
+über die Task-Abbruchprüfung (auch in `ZipArchive.extract`). Eine Datei, die wie ein Katalog-Eintrag heißt, bekommt
+„ 2“ (nie überschreiben, sonst löscht „Löschen“ im Katalog die Datei des Nutzers); eine frühere eigene gleichen
+Namens wird ersetzt. Die Liste „Aus Dateien importiert“ ist kein Eintrag in einer Datei, sondern ein Scan der
+beiden Ordner nach allem, was keine Installation besitzt (`ownItems`). `MapLibrary.revision` stößt das Neulesen
+der Quellen in `MapModel` an; eine unter demselben Namen ersetzte, gerade angezeigte Karte wird neu geladen.
+Dabei einen alten Fehler behoben: Enthielt ein Design-ZIP lose Dateien *und* einen Ordner gleichen Namens wie das
+Archiv (Elevate.zip), scheiterte das Einpacken (Verschieben in sich selbst). Im Simulator geprüft (per
+`simctl openurl` auf Dateien im Dateispeicher): Design-ZIP (Elevate), Karten-ZIP und `.map` (Hamburg, 60 MB, auch
+erneut: ersetzt), Datei ohne gültige Karte wird abgelehnt und hinterlässt nichts, Pocket-Query-ZIP geht weiter in
+die Cacheliste, die Liste „Aus Dateien importiert“. Nicht geprüft: der Dateidialog selbst und der
+Fortschritt/Abbruch (die Simulator-Steuerung stand nicht zur Verfügung, nur `simctl`), Löschen aus der Liste, „Auf
+der Karte zeigen“, Neuladen einer ersetzten angezeigten Karte, iCloud-Dateien, mehrere GB große Karten,
+macOS-ZIPs mit `__MACOSX` (nur im Test des Klassifizierers), echtes Gerät, iPad, VoiceOver.
+
 Kartendownload (Mehr → Karten und Themes): Freizeitkarte-Katalog wie Cachebox `FZKDownload`, mit der ersten Karte
 wird das Standard-Design geladen; Karten mit „FZK“ im Header-Kommentar wählen dieses Design automatisch.
 Getestet im Simulator mit Bremen (10 MB). Nicht getestet: Pause/Fortsetzen, Neustart durch das System

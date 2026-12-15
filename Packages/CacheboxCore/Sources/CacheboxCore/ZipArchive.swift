@@ -55,6 +55,7 @@ public struct ZipArchive: Sendable {
         let filter = entry.method == 8 ? try OutputFilter(.decompress, using: .zlib, writingTo: sink) : nil
         var remaining = entry.compressedSize
         while remaining > 0 {
+            try Task.checkCancellation()   // an import the user stopped
             let chunk = try autoreleasepool { () -> Data in
                 let data = try input.read(upToCount: Int(min(remaining, 1 << 20))) ?? Data()
                 guard !data.isEmpty else { throw ZipError("ZIP-Datei ist abgeschnitten") }

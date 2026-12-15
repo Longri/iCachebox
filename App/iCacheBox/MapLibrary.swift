@@ -42,6 +42,15 @@ final class MapLibrary {
     private(set) var loadingCatalog = false
     private(set) var installations: [String: Installation] = [:]
     private var transfers: [String: Transfer] = [:]
+    /// Counts every change of the installed files (download, import, delete); `ContentView` rescans on it.
+    var revision = 0
+    /// Progress and result of the running or last file import (`MapLibrary+Import.swift`).
+    var importStatus: MapImportStatus?
+    /// Set while `MapDownloadView` shows the status itself, so that the card over the main screen stays away.
+    var importStatusShownInline = false
+    /// Maps and themes in the app's folders that no catalog installation owns: the ones imported from files.
+    var ownItems: [OwnItem] = []
+    @ObservationIgnored var importTask: Task<Void, Never>?
 
     nonisolated static var documents: URL { URL.documentsDirectory }
     nonisolated static var mapsFolder: URL { documents.appending(path: "Maps", directoryHint: .isDirectory) }
@@ -80,6 +89,7 @@ final class MapLibrary {
         if let data = try? Data(contentsOf: Self.workFolder.appending(path: "catalog.xml")) {
             catalog = try? FreizeitkarteCatalog.parse(data)
         }
+        refreshOwnItems()
 
         let delegate = DownloadDelegate(folder: Self.workFolder) { [weak self] event in
             Task { @MainActor in self?.handle(event) }
@@ -194,17 +204,18 @@ final class MapLibrary {
 
     /// Bytes on disk taken by an installed entry (theme folders included).
     func installedSize(_ id: String) -> Int64 {
-        let fm = FileManager.default
+        (installations[id]?.files ?? []).reduce(0) { $0 + Self.diskSize(of: Self.documents.appending(path: $1)) }
+    }
+
+    /// Bytes on disk of a file or of everything in a folder.
+    nonisolated static func diskSize(of url: URL) -> Int64 {
         let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey, .isRegularFileKey]
         func size(_ url: URL) -> Int64 {
             guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
             return values.isRegularFile == true ? Int64(values.totalFileAllocatedSize ?? 0) : 0
         }
-        return (installations[id]?.files ?? []).reduce(0) { total, path in
-            let url = Self.documents.appending(path: path)
-            let nested = fm.enumerator(at: url, includingPropertiesForKeys: Array(keys))?.allObjects as? [URL] ?? []
-            return total + size(url) + nested.reduce(0) { $0 + size($1) }
-        }
+        let nested = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))?.allObjects as? [URL] ?? []
+        return size(url) + nested.reduce(0) { $0 + size($1) }
     }
 
     /// Deletes the files of an installed entry. A map shown on the map tab switches to another one there
@@ -293,55 +304,100 @@ final class MapLibrary {
         if let md5 = entry.md5, !md5.isEmpty, try ZipArchive.md5(of: zip) != md5 {
             throw ZipError("Prüfsumme falsch, bitte erneut laden")
         }
-        let archive = try ZipArchive(url: zip)
+        return try unpack(try ZipArchive(url: zip), kind: entry.kind, folderName: entry.id, owned: nil)
+    }
+
+    /// Unpacks the maps or the theme of `archive` into `Maps` or `Themes` (used by downloads and by file imports).
+    /// A map's files go to `Maps` flat, a theme keeps its own folder (named `folderName` when the archive has loose
+    /// files at its top level). A target that already exists is replaced – except one in `owned` (the files of a
+    /// catalog installation), which gets a free name ("Name 2"), so that an import never takes over a download.
+    /// `owned == nil` always replaces. `validateMap` checks an unpacked map before it replaces anything. `progress` gets the share of unpacked bytes. Cancelling the task stops it.
+    nonisolated static func unpack(_ archive: ZipArchive, kind: MapCatalogEntry.Kind, folderName: String,
+                                   owned: Set<String>?, progress: (@Sendable (Double) -> Void)? = nil,
+                                   validateMap: ((URL) throws -> Void)? = nil) throws -> [String] {
         let fm = FileManager.default
         var files: [String] = []
-        switch entry.kind {
+        let items = archive.entries.filter { !MapImportClassifier.isJunk($0.path) }
+        let total = max(1, items.reduce(UInt64(0)) { $0 + $1.uncompressedSize })
+        var done: UInt64 = 0
+        func extract(_ item: ZipArchive.Entry, to target: URL) throws {
+            let before = done
+            try archive.extract(item, to: target) { progress?(Double(before + $0) / Double(total)) }
+            done = before + item.uncompressedSize
+        }
+        switch kind {
         case .map:
-            let maps = archive.entries.filter { !$0.isDirectory && $0.path.lowercased().hasSuffix(".map") }
+            let maps = items.filter { !$0.isDirectory && $0.path.lowercased().hasSuffix(".map") }
             guard !maps.isEmpty else { throw ZipError("Keine .map-Datei im Archiv") }
             for item in maps {
                 let name = URL(filePath: item.path).lastPathComponent
                 let part = mapsFolder.appending(path: ".\(name).part")
-                try archive.extract(item, to: part)
-                let target = mapsFolder.appending(path: name)
+                defer { try? fm.removeItem(at: part) }
+                try extract(item, to: part)
+                try validateMap?(part)
+                let final = freeName(name, in: "Maps", owned: owned)
+                try Task.checkCancellation()
+                let target = mapsFolder.appending(path: final)
                 try? fm.removeItem(at: target)
                 try fm.moveItem(at: part, to: target)
-                files.append("Maps/\(name)")
+                files.append("Maps/\(final)")
             }
         case .theme:
             let staging = themesFolder.appending(path: ".staging-\(UUID().uuidString)", directoryHint: .isDirectory)
             try fm.createDirectory(at: staging, withIntermediateDirectories: true)
             defer { try? fm.removeItem(at: staging) }
-            for item in archive.entries {
+            for item in items {
                 let components = item.path.split(separator: "/").map(String.init)
                 guard !components.isEmpty, !item.path.hasPrefix("/"), !components.contains("..") else {
                     throw ZipError("Ungültiger Pfad im Archiv: \(item.path)")
                 }
+                // a theme brings no maps; they would also show up twice
+                if !item.isDirectory, item.path.lowercased().hasSuffix(".map") { continue }
                 let target = components.reduce(staging) { $0.appending(path: $1) }
                 if item.isDirectory {
                     try fm.createDirectory(at: target, withIntermediateDirectories: true)
                 } else {
                     try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try archive.extract(item, to: target)
+                    try extract(item, to: target)
                 }
             }
             // keep each theme in a folder of its own, so that its symbols stay next to the XML
+            var wrapperHolder: URL?
+            defer { if let wrapperHolder { try? fm.removeItem(at: wrapperHolder) } }
             var top = try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: [.isDirectoryKey])
             if top.contains(where: { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true }) {
-                let wrapper = staging.appending(path: entry.id, directoryHint: .isDirectory)
+                // in a holder of its own: the archive may have a folder with the same name as the wrapper
+                let holder = themesFolder.appending(path: ".staging-\(UUID().uuidString)", directoryHint: .isDirectory)
+                wrapperHolder = holder
+                let wrapper = holder.appending(path: folderName, directoryHint: .isDirectory)
                 try fm.createDirectory(at: wrapper, withIntermediateDirectories: true)
                 for url in top { try fm.moveItem(at: url, to: wrapper.appending(path: url.lastPathComponent)) }
                 top = [wrapper]
             }
+            guard !top.isEmpty else { throw ZipError("Das Archiv enthält keine Dateien") }
             for url in top {
-                let target = themesFolder.appending(path: url.lastPathComponent)
+                let final = freeName(url.lastPathComponent, in: "Themes", owned: owned)
+                let target = themesFolder.appending(path: final)
                 try? fm.removeItem(at: target)
                 try fm.moveItem(at: url, to: target)
-                files.append("Themes/\(url.lastPathComponent)")
+                files.append("Themes/\(final)")
             }
         }
         return files
+    }
+
+    /// `name`, or "stem 2.ext", "stem 3.ext" … while the path is one of `owned` (see `unpack`).
+    nonisolated static func freeName(_ name: String, in folder: String, owned: Set<String>?) -> String {
+        guard let owned else { return name }
+        let url = URL(filePath: name)
+        let stem = url.deletingPathExtension().lastPathComponent, ext = url.pathExtension
+        var candidate = name
+        var number = 2
+        while owned.contains("\(folder)/\(candidate)") {
+            candidate = ext.isEmpty ? "\(stem) \(number)" : "\(stem) \(number).\(ext)"
+            number += 1
+        }
+        return candidate
     }
 
     // MARK: - Persistence
@@ -387,6 +443,8 @@ final class MapLibrary {
 
     private func saveInstallations() {
         try? JSONEncoder().encode(installations).write(to: Self.workFolder.appending(path: "installed.json"))
+        refreshOwnItems()
+        revision += 1
     }
 }
 

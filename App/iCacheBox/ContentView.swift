@@ -74,7 +74,7 @@ struct ContentView: View {
         .onAppear { state.location.start() }
         // pick up maps and themes downloaded meanwhile (the view stays alive behind the other views)
         .onChange(of: state.view == .map) { if state.view == .map { model.refreshSources() } }
-        .onChange(of: state.mapLibrary.installations.keys.sorted()) { model.refreshSources() }
+        .onChange(of: state.mapLibrary.revision) { model.refreshSources() }
         // a changed selection (map menu or the menu of the navigation button) reloads the map
         .onChange(of: model.selectedMap) { Task { await model.reload(recenter: true) } }
         .onChange(of: model.selectedTheme) {
@@ -273,8 +273,11 @@ final class MapModel {
     /// Position and zoom of the last session, used by the first load if the map shows that place.
     private var savedCamera = MapCamera.saved
     private var savedCameraMap = UserDefaults.standard.string(forKey: Keys.map)
-    /// Area of each map file, read from its header.
+    /// Area of each map file, read from its header, and the file's date then (a re-imported map has a new one).
     private var bounds: [URL: BoundingBox] = [:]
+    private var boundsStamp: [URL: Date] = [:]
+    /// Date of the map file the renderer was built from; a newer file under the same name is loaded again.
+    private var loadedStamp: Date?
     /// Last place asked for with `focus(on:)` (the selected cache); a map chosen later starts there if it covers it.
     private var focusTarget: LatLong?
     /// A place asked for while no map was loaded or another one was loading; that load starts there.
@@ -352,8 +355,9 @@ final class MapModel {
             a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
         }
         maps = files.filter { $0.pathExtension == "map" }.sorted(by: byName)
-        for map in maps where bounds[map] == nil {
+        for map in maps where bounds[map] == nil || boundsStamp[map] != Self.modified(map) {
             bounds[map] = (try? MapFile(url: map))?.boundingBox   // reads only the header
+            boundsStamp[map] = Self.modified(map)
         }
         themes = Self.builtInThemes + files.filter { $0.pathExtension == "xml" }.sorted(by: byName)
             .map { ThemeChoice(name: $0.deletingPathExtension().lastPathComponent, source: .file($0)) }
@@ -361,6 +365,30 @@ final class MapModel {
         if selectedMap.map({ !maps.contains($0) }) ?? true { selectedMap = maps.first }
         if !themes.contains(selectedTheme) { selectedTheme = themes[0] }
         if maps.isEmpty { error = "Keine Karte vorhanden. Karten gibt es unter Mehr → Karten und Themes." }
+        // the shown map was replaced by an import under the same name
+        if renderer != nil, let loadedMap, loadedMap == selectedMap, loadedStamp != Self.modified(loadedMap) {
+            Task { await reload() }
+        }
+    }
+
+    private static func modified(_ url: URL) -> Date? {
+        try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+
+    /// Shows what a file import brought: its first map and its first theme (paths relative to `Documents`,
+    /// `Maps/x.map` and `Themes/x`).
+    func use(maps importedMaps: [String], themes importedThemes: [String]) {
+        refreshSources()
+        if let path = importedMaps.first {
+            let key = String(path.dropFirst("Maps/".count))
+            if let map = maps.first(where: { sourceKey($0) == key }) { selectedMap = map }
+        }
+        if let path = importedThemes.first {
+            let folder = String(path.dropFirst("Themes/".count)) + "/"
+            if let theme = themes.first(where: {
+                if case .file(let url) = $0.source { sourceKey(url).hasPrefix(folder) } else { false }
+            }) { selectedTheme = theme }
+        }
     }
 
     /// Freizeitkarte maps need their own design; Cachebox detects them by "FZK" in the map comment
@@ -404,6 +432,7 @@ final class MapModel {
         generation += 1
         let current = generation
         let (theme, style, overlays, language) = (selectedTheme, selectedStyle, overlays, language)
+        let stamp = Self.modified(mapURL)
         let result = await Task.detached(priority: .userInitiated) { () -> Result<(TileRenderer, MapFile), Error> in
             Result {
                 let map = try MapFile(url: mapURL, language: language)
@@ -458,6 +487,7 @@ final class MapModel {
             defaults.set(try? JSONEncoder().encode(overlays), forKey: Keys.overlays)
             error = nil
             loadedMap = mapURL
+            loadedStamp = stamp
             self.renderer = renderer
         case .failure(let e):
             error = "\(e)"
