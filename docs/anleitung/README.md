@@ -354,7 +354,7 @@ Logs und die Bilder des Listings (Reiter **Spoiler**) kommen auf einmal, und der
 Bist du nicht angemeldet oder ist der Schalter aus, sagt der Kasten das und der Knopf bleibt grau.
 
 Die Logs zeigen danach auch, wie viele Funde die Loggerin hat und ob sie einen Favoritenpunkt vergeben hat
-(gelber Stern). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der
+(blaue Schleife). Was schon da ist, bleibt: geocaching.com liefert nur die neuesten 35 Logs, ältere aus der
 GPX-Datei wirft iCacheBox nicht weg.
 
 Geschrieben werden Logs auf geocaching.com in einem kleinen Editor, und was dabei herauskommt, ist HTML.
@@ -595,7 +595,7 @@ und Text. Rechts steht, woran du bist:
 
 - eine **Uhr**: wartet noch,
 - eine **Wolke mit Haken**: ist hochgeladen,
-- ein **rotes Herz**: mit Favoritenpunkt,
+- eine **blaue Schleife**: mit Favoritenpunkt (dasselbe Zeichen wie in der Cacheliste),
 - ein **Bildsymbol mit Zahl**: so viele Bilder hängen daran.
 
 Ein Tipp auf die Zeile öffnet ihr Menü – **Bearbeiten**, **Hochladen**, **Als (nicht) hochgeladen

@@ -484,7 +484,7 @@ struct CacheDetailView: View {
                             Text("(\(findCount))").font(.caption).foregroundStyle(.secondary)
                         }
                         if log.usedFavoritePoint {
-                            Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                            Image("FavPoi").resizable().interpolation(.high).frame(width: 15, height: 15)
                                 .accessibilityLabel("Favoritenpunkt")
                         }
                         Spacer()

@@ -162,7 +162,7 @@ struct CacheListView: View {
                             }
                             .swipeActions(edge: .trailing) {
                                 Button(row.cache.isFavorite ? "Kein Favorit" : "Favorit",
-                                       systemImage: row.cache.isFavorite ? "star.slash" : "star") {
+                                       systemImage: row.cache.isFavorite ? "heart.slash" : "heart") {
                                     toggleFavorite(row.cache)
                                 }
                                 .tint(.yellow)
@@ -214,7 +214,7 @@ struct CacheListView: View {
     private func contextMenu(_ cache: CacheSummary) -> some View {
         Button("Details", systemImage: "doc.text") { state.select(cache) }
         Button("Auf der Karte", systemImage: "map") { state.select(cache, show: .map) }
-        Button(cache.isFavorite ? "Kein Favorit" : "Favorit", systemImage: cache.isFavorite ? "star.slash" : "star") {
+        Button(cache.isFavorite ? "Kein Favorit" : "Favorit", systemImage: cache.isFavorite ? "heart.slash" : "heart") {
             toggleFavorite(cache)
         }
         Button(cache.isFound ? "Als nicht gefunden markieren" : "Als gefunden markieren",

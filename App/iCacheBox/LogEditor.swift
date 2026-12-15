@@ -163,8 +163,13 @@ struct LogEditor: View {
     /// Cachebox `giveFavoritePoint`, shown only to premium members with points left.
     private var favoriteRow: some View {
         Toggle(isOn: $draft.usedFavoritePoint) {
-            Label("Favoritenpunkt vergeben", systemImage: "heart.fill")
-                .foregroundStyle(Color.black)
+            Label {
+                Text("Favoritenpunkt vergeben")
+                    .foregroundStyle(Color.black)
+            } icon: {
+                Image("FavPoi").resizable().interpolation(.high)
+                    .frame(width: 22, height: 22)
+            }
         }
         .tint(.cachebox)
         .cacheboxBox()

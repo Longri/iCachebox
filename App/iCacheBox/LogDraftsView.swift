@@ -259,9 +259,9 @@ private struct LogDraftRow: View {
                         .foregroundStyle(Color.black.opacity(0.6))
                     }
                     if draft.usedFavoritePoint {
-                        Image(systemName: "heart.fill")
-                            .font(.caption2)
-                            .foregroundStyle(Color(red: 0.75, green: 0.1, blue: 0.1))
+                        Image("FavPoi").resizable().interpolation(.high)
+                            .frame(width: 14, height: 14)
+                            .accessibilityLabel("Favoritenpunkt")
                     }
                     Image(systemName: draft.isUploaded ? "checkmark.icloud" : "clock")
                         .font(.caption)

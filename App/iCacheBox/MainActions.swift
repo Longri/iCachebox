@@ -229,7 +229,7 @@ extension AppState {
                 self?.lists.setFound(!cache.isFound, code: cache.code)
                 self?.refreshSelection()
             },
-            MenuEntry("Favorit", systemImage: "star", isChecked: cache.isFavorite, runsImmediately: true) {
+            MenuEntry("Favorit", systemImage: "heart", isChecked: cache.isFavorite, runsImmediately: true) {
                 [weak self] in
                 self?.lists.setFavorite(!cache.isFavorite, code: cache.code)
                 self?.refreshSelection()
